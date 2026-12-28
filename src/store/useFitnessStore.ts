@@ -875,8 +875,8 @@ export const useFitnessStore = create<FitnessState>()(
         weightLogs: s.weightLogs,
         tasks: s.tasks,
       }),
-      onRehydrateStorage: () => (state) => {
-        state?.setHydrated(true);
+      onRehydrateStorage: () => () => {
+        useFitnessStore.getState().setHydrated(true);
       },
     }
   )

@@ -42,7 +42,7 @@ export const useSettingsStore = create<SettingsState>()(
         if (state?.language) {
           void i18n.changeLanguage(state.language);
         }
-        state?.setHydrated(true);
+        useSettingsStore.getState().setHydrated(true);
       },
     }
   )
