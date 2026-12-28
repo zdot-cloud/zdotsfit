@@ -1,0 +1,700 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model — ZdotsFit
+// ===============================================================
+//
+// All user data is strictly scoped under /users/{userId} and is
+// private to the authenticated owner (request.auth.uid == userId).
+//
+// Collection: users
+// Document ID: {userId} (matches Firebase Auth UID)
+// Fields (merge-safe on create/update; strict schema allowlist):
+//   - uid: string (optional, must equal userId, immutable once set)
+//   - isGuest: bool (optional)
+//   - email: string | null (optional, valid email or empty, <= 254 chars)
+//   - name: string (optional, <= 100 chars)
+//   - gender: string (optional, 'male' | 'female' | 'other')
+//   - age: number (optional, 1..150)
+//   - heightCm: number (optional, 30..300)
+//   - currentWeightKg: number (optional, > 0 && < 500)
+//   - targetWeightKg: number (optional, > 0 && < 500)
+//   - activityLevel: string (optional, 'sedentary' | 'light' | 'moderate' | 'active' | 'athlete')
+//   - fitnessGoal: string (optional, 'lose' | 'maintain' | 'gain')
+//   - dailyStepGoal: number (optional, 0..200000)
+//   - dailyCalorieGoal: number (optional, 0..20000)
+//   - dailyActiveMinutesGoal: number (optional, 0..1440)
+//   - dailyWaterMlGoal: number (optional, 0..20000)
+//   - dailyProteinGoalG: number (optional, 0..1000)
+//   - dailyCarbsGoalG: number (optional, 0..2000)
+//   - dailyFatGoalG: number (optional, 0..1000)
+//   - onboardingCompleted: bool (optional)
+//   - createdAt: timestamp | ISO-8601 string (optional, immutable once set)
+//   - updatedAt: timestamp | ISO-8601 string (optional)
+//
+// Subcollection: users/{userId}/dailySummaries
+// Document ID: {dateId} (YYYY-MM-DD)
+// Fields (merge-safe for partial step/water/calorie updates):
+//   - date: string (optional, YYYY-MM-DD, must match dateId, immutable once set)
+//   - steps: number (optional, 0..500000)
+//   - activeMinutes: number (optional, 0..1440)
+//   - caloriesBurned: number (optional, 0..50000)
+//   - waterMl: number (optional, 0..50000)
+//   - updatedAt: timestamp | ISO-8601 string (optional)
+//
+// Subcollection: users/{userId}/workouts
+// Document ID: {workoutId}
+// Fields:
+//   - id: string (optional, 1..128 chars, immutable once set)
+//   - title: string (required, 1..120 chars)
+//   - startedAt: timestamp | ISO-8601 string (required)
+//   - endedAt: timestamp | ISO-8601 string (required)
+//   - durationSec: number (required, 0..86400)
+//   - totalVolumeKg: number (required, 0..1000000)
+//   - totalSets: number (required, 0..2000)
+//   - estimatedCalories: number (required, 0..20000)
+//   - exercises: list (required, <= 100 items; items are exercise log maps)
+//   - createdAt: timestamp | ISO-8601 string (optional, immutable once set)
+//   - updatedAt: timestamp | ISO-8601 string (optional)
+//
+// Subcollection: users/{userId}/workoutTemplates
+// Document ID: {templateId}
+// Fields:
+//   - id: string (optional, 1..128 chars, immutable once set)
+//   - titleEn: string (required, 0..120 chars; titleEn or titleBn non-empty)
+//   - titleBn: string (required, 0..120 chars)
+//   - subtitleEn: string (required, 0..240 chars)
+//   - subtitleBn: string (required, 0..240 chars)
+//   - exerciseIds: list (required, <= 100 exercise ID strings)
+//   - estimatedMin: number (required, > 0 && <= 600)
+//   - createdAt: timestamp | ISO-8601 string (optional, immutable once set)
+//   - updatedAt: timestamp | ISO-8601 string (optional)
+//
+// Subcollection: users/{userId}/gpsSessions
+// Document ID: {sessionId}
+// Fields:
+//   - id: string (optional, 1..128 chars, immutable once set)
+//   - activityType: string (required, 'run' | 'walk' | 'cycle')
+//   - startedAt: timestamp | ISO-8601 string (required)
+//   - endedAt: timestamp | ISO-8601 string (required)
+//   - durationSec: number (required, 0..86400)
+//   - distanceMeters: number (required, 0..1000000)
+//   - avgPaceSecPerKm: number (required, 0..100000)
+//   - caloriesBurned: number (required, 0..30000)
+//   - route: list (required, <= 5000 coordinate maps)
+//   - createdAt: timestamp | ISO-8601 string (optional, immutable once set)
+//   - updatedAt: timestamp | ISO-8601 string (optional)
+//
+// Subcollection: users/{userId}/foodLogs
+// Document ID: {logId}
+// Fields:
+//   - id: string (optional, 1..128 chars, immutable once set)
+//   - date: string (required, YYYY-MM-DD)
+//   - mealType: string (required, 'breakfast' | 'lunch' | 'dinner' | 'snack')
+//   - foodId: string (required, 1..128 chars)
+//   - nameEn: string (required, 0..150 chars; nameEn or nameBn non-empty)
+//   - nameBn: string (required, 0..150 chars)
+//   - servings: number (required, > 0 && <= 100)
+//   - calories: number (required, 0..20000)
+//   - proteinG: number (required, 0..1000)
+//   - carbsG: number (required, 0..2000)
+//   - fatG: number (required, 0..1000)
+//   - loggedAt: timestamp | ISO-8601 string (required)
+//   - createdAt: timestamp | ISO-8601 string (optional, immutable once set)
+//   - updatedAt: timestamp | ISO-8601 string (optional)
+//
+// Subcollection: users/{userId}/weightLogs
+// Document ID: {logId}
+// Fields:
+//   - id: string (optional, 1..128 chars, immutable once set)
+//   - date: string (required, YYYY-MM-DD)
+//   - weightKg: number (required, > 0 && < 500)
+//   - bmi: number (required, 0..200)
+//   - note: string | null (optional, <= 500 chars)
+//   - createdAt: timestamp | ISO-8601 string (optional, immutable once set)
+//   - updatedAt: timestamp | ISO-8601 string (optional)
+//
+// Subcollection: users/{userId}/customFoods
+// Document ID: {foodId}
+// Fields:
+//   - id: string (optional, 1..128 chars, immutable once set)
+//   - nameEn: string (required, 0..150 chars; nameEn or nameBn non-empty)
+//   - nameBn: string (required, 0..150 chars)
+//   - servingEn: string (required, 0..100 chars)
+//   - servingBn: string (required, 0..100 chars)
+//   - calories: number (required, 0..20000)
+//   - proteinG: number (required, 0..1000)
+//   - carbsG: number (required, 0..2000)
+//   - fatG: number (required, 0..1000)
+//   - category: string (required, 'bengali' | 'protein' | 'grain' | 'fruit' | 'drink' | 'custom')
+//   - isCustom: bool (optional, must be true if present)
+//   - createdAt: timestamp | ISO-8601 string (optional, immutable once set)
+//   - updatedAt: timestamp | ISO-8601 string (optional)
+//
+// Subcollection: users/{userId}/tasks
+// Document ID: {taskId}
+// Fields:
+//   - id: string (required, 1..128 chars, must match taskId, immutable on update)
+//   - title: string (required, non-empty after trim, 1..200 chars)
+//   - notes: string | null (optional, <= 1000 chars)
+//   - category: string (required, 'workout' | 'nutrition' | 'hydration' | 'recovery' | 'personal')
+//   - priority: string (required, 'low' | 'medium' | 'high')
+//   - dueTime: string | null (optional, <= 20 chars, e.g., '07:30' or '')
+//   - recurringDaily: bool (required)
+//   - completedDates: list (required, <= 400 YYYY-MM-DD date key strings)
+//   - completed: bool (required)
+//   - createdAt: timestamp | ISO-8601 string (required, immutable on update)
+//   - updatedAt: timestamp | ISO-8601 string (required)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return !('uid' in resource.data) ||
+        ('uid' in request.resource.data && request.resource.data.uid == resource.data.uid);
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isImmutableIfPresent(field) {
+      return !(field in resource.data) ||
+        (field in request.resource.data && request.resource.data[field] == resource.data[field]);
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.size() <= 254 &&
+        email.matches('^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$');
+    }
+
+    function isValidDateKey(dateStr) {
+      return dateStr is string &&
+        dateStr.size() == 10 &&
+        dateStr.matches('^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$');
+    }
+
+    // Validates ISO-8601 date-time string format (format only; prefer Firestore timestamp where possible)
+    function isValidDateString(dateStr) {
+      return dateStr is string &&
+        dateStr.size() >= 19 &&
+        dateStr.size() <= 40 &&
+        dateStr.matches('^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?(Z|[+-]\\d{2}:\\d{2})?$');
+    }
+
+    function isValidDateTime(val) {
+      return val is timestamp || isValidDateString(val);
+    }
+
+    function isValidOptionalDateTime(data, field) {
+      return !(field in data) || isValidDateTime(data[field]);
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalString(data, field, minLen, maxLen) {
+      return !(field in data) || isValidString(data[field], minLen, maxLen);
+    }
+
+    function isValidOptionalNullableString(data, field, minLen, maxLen) {
+      return !(field in data) || data[field] == null || isValidString(data[field], minLen, maxLen);
+    }
+
+    function isNumberInRange(val, minVal, maxVal) {
+      return val is number && val >= minVal && val <= maxVal;
+    }
+
+    function isOptionalNumberInRange(data, field, minVal, maxVal) {
+      return !(field in data) || isNumberInRange(data[field], minVal, maxVal);
+    }
+
+    function isValidList(listVal, maxSize) {
+      return listVal is list && listVal.size() <= maxSize;
+    }
+
+    // ===============================================================
+    // Domain Validators (Used on BOTH create and update)
+    // ===============================================================
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().size() > 0 &&
+        hasOnlyAllowedFields([
+          'uid',
+          'isGuest',
+          'email',
+          'name',
+          'gender',
+          'age',
+          'heightCm',
+          'currentWeightKg',
+          'targetWeightKg',
+          'activityLevel',
+          'fitnessGoal',
+          'dailyStepGoal',
+          'dailyCalorieGoal',
+          'dailyActiveMinutesGoal',
+          'dailyWaterMlGoal',
+          'dailyProteinGoalG',
+          'dailyCarbsGoalG',
+          'dailyFatGoalG',
+          'onboardingCompleted',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        (!('uid' in data) || (data.uid is string && data.uid == userId)) &&
+        (!('isGuest' in data) || data.isGuest is bool) &&
+        (!('email' in data) || data.email == null || data.email == '' || isValidEmail(data.email)) &&
+        isValidOptionalString(data, 'name', 0, 100) &&
+        (!('gender' in data) || data.gender in ['male', 'female', 'other']) &&
+        isOptionalNumberInRange(data, 'age', 1, 150) &&
+        isOptionalNumberInRange(data, 'heightCm', 30, 300) &&
+        (!('currentWeightKg' in data) || (data.currentWeightKg is number && data.currentWeightKg > 0 && data.currentWeightKg < 500)) &&
+        (!('targetWeightKg' in data) || (data.targetWeightKg is number && data.targetWeightKg > 0 && data.targetWeightKg < 500)) &&
+        (!('activityLevel' in data) || data.activityLevel in ['sedentary', 'light', 'moderate', 'active', 'athlete']) &&
+        (!('fitnessGoal' in data) || data.fitnessGoal in ['lose', 'maintain', 'gain']) &&
+        isOptionalNumberInRange(data, 'dailyStepGoal', 0, 200000) &&
+        isOptionalNumberInRange(data, 'dailyCalorieGoal', 0, 20000) &&
+        isOptionalNumberInRange(data, 'dailyActiveMinutesGoal', 0, 1440) &&
+        isOptionalNumberInRange(data, 'dailyWaterMlGoal', 0, 20000) &&
+        isOptionalNumberInRange(data, 'dailyProteinGoalG', 0, 1000) &&
+        isOptionalNumberInRange(data, 'dailyCarbsGoalG', 0, 2000) &&
+        isOptionalNumberInRange(data, 'dailyFatGoalG', 0, 1000) &&
+        (!('onboardingCompleted' in data) || data.onboardingCompleted is bool) &&
+        isValidOptionalDateTime(data, 'createdAt') &&
+        isValidOptionalDateTime(data, 'updatedAt');
+    }
+
+    function isValidDailySummary(data, dateId) {
+      return isValidDateKey(dateId) &&
+        data.keys().size() > 0 &&
+        hasOnlyAllowedFields([
+          'date',
+          'steps',
+          'activeMinutes',
+          'caloriesBurned',
+          'waterMl',
+          'updatedAt'
+        ]) &&
+        (!('date' in data) || (isValidDateKey(data.date) && data.date == dateId)) &&
+        isOptionalNumberInRange(data, 'steps', 0, 500000) &&
+        isOptionalNumberInRange(data, 'activeMinutes', 0, 1440) &&
+        isOptionalNumberInRange(data, 'caloriesBurned', 0, 50000) &&
+        isOptionalNumberInRange(data, 'waterMl', 0, 50000) &&
+        isValidOptionalDateTime(data, 'updatedAt');
+    }
+
+    function isValidWorkout(data) {
+      return hasRequiredFields([
+          'title',
+          'startedAt',
+          'endedAt',
+          'durationSec',
+          'totalVolumeKg',
+          'totalSets',
+          'estimatedCalories',
+          'exercises'
+        ]) &&
+        hasOnlyAllowedFields([
+          'id',
+          'title',
+          'startedAt',
+          'endedAt',
+          'durationSec',
+          'totalVolumeKg',
+          'totalSets',
+          'estimatedCalories',
+          'exercises',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidOptionalString(data, 'id', 1, 128) &&
+        isValidString(data.title, 1, 120) &&
+        isValidDateTime(data.startedAt) &&
+        isValidDateTime(data.endedAt) &&
+        isNumberInRange(data.durationSec, 0, 86400) &&
+        isNumberInRange(data.totalVolumeKg, 0, 1000000) &&
+        isNumberInRange(data.totalSets, 0, 2000) &&
+        isNumberInRange(data.estimatedCalories, 0, 20000) &&
+        isValidList(data.exercises, 100) &&
+        (data.exercises.size() == 0 || data.exercises[0] is map) &&
+        isValidOptionalDateTime(data, 'createdAt') &&
+        isValidOptionalDateTime(data, 'updatedAt');
+    }
+
+    function isValidWorkoutTemplate(data) {
+      return hasRequiredFields([
+          'titleEn',
+          'titleBn',
+          'subtitleEn',
+          'subtitleBn',
+          'exerciseIds',
+          'estimatedMin'
+        ]) &&
+        hasOnlyAllowedFields([
+          'id',
+          'titleEn',
+          'titleBn',
+          'subtitleEn',
+          'subtitleBn',
+          'exerciseIds',
+          'estimatedMin',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidOptionalString(data, 'id', 1, 128) &&
+        isValidString(data.titleEn, 0, 120) &&
+        isValidString(data.titleBn, 0, 120) &&
+        (data.titleEn.size() > 0 || data.titleBn.size() > 0) &&
+        isValidString(data.subtitleEn, 0, 240) &&
+        isValidString(data.subtitleBn, 0, 240) &&
+        isValidList(data.exerciseIds, 100) &&
+        (data.exerciseIds.size() == 0 || isValidString(data.exerciseIds[0], 1, 128)) &&
+        data.estimatedMin is number && data.estimatedMin > 0 && data.estimatedMin <= 600 &&
+        isValidOptionalDateTime(data, 'createdAt') &&
+        isValidOptionalDateTime(data, 'updatedAt');
+    }
+
+    function isValidGpsSession(data) {
+      return hasRequiredFields([
+          'activityType',
+          'startedAt',
+          'endedAt',
+          'durationSec',
+          'distanceMeters',
+          'avgPaceSecPerKm',
+          'caloriesBurned',
+          'route'
+        ]) &&
+        hasOnlyAllowedFields([
+          'id',
+          'activityType',
+          'startedAt',
+          'endedAt',
+          'durationSec',
+          'distanceMeters',
+          'avgPaceSecPerKm',
+          'caloriesBurned',
+          'route',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidOptionalString(data, 'id', 1, 128) &&
+        data.activityType in ['run', 'walk', 'cycle'] &&
+        isValidDateTime(data.startedAt) &&
+        isValidDateTime(data.endedAt) &&
+        isNumberInRange(data.durationSec, 0, 86400) &&
+        isNumberInRange(data.distanceMeters, 0, 1000000) &&
+        isNumberInRange(data.avgPaceSecPerKm, 0, 100000) &&
+        isNumberInRange(data.caloriesBurned, 0, 30000) &&
+        isValidList(data.route, 5000) &&
+        (data.route.size() == 0 || data.route[0] is map) &&
+        isValidOptionalDateTime(data, 'createdAt') &&
+        isValidOptionalDateTime(data, 'updatedAt');
+    }
+
+    function isValidFoodLog(data) {
+      return hasRequiredFields([
+          'date',
+          'mealType',
+          'foodId',
+          'nameEn',
+          'nameBn',
+          'servings',
+          'calories',
+          'proteinG',
+          'carbsG',
+          'fatG',
+          'loggedAt'
+        ]) &&
+        hasOnlyAllowedFields([
+          'id',
+          'date',
+          'mealType',
+          'foodId',
+          'nameEn',
+          'nameBn',
+          'servings',
+          'calories',
+          'proteinG',
+          'carbsG',
+          'fatG',
+          'loggedAt',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidOptionalString(data, 'id', 1, 128) &&
+        isValidDateKey(data.date) &&
+        data.mealType in ['breakfast', 'lunch', 'dinner', 'snack'] &&
+        isValidString(data.foodId, 1, 128) &&
+        isValidString(data.nameEn, 0, 150) &&
+        isValidString(data.nameBn, 0, 150) &&
+        (data.nameEn.size() > 0 || data.nameBn.size() > 0) &&
+        data.servings is number && data.servings > 0 && data.servings <= 100 &&
+        isNumberInRange(data.calories, 0, 20000) &&
+        isNumberInRange(data.proteinG, 0, 1000) &&
+        isNumberInRange(data.carbsG, 0, 2000) &&
+        isNumberInRange(data.fatG, 0, 1000) &&
+        isValidDateTime(data.loggedAt) &&
+        isValidOptionalDateTime(data, 'createdAt') &&
+        isValidOptionalDateTime(data, 'updatedAt');
+    }
+
+    function isValidWeightLog(data) {
+      return hasRequiredFields([
+          'date',
+          'weightKg',
+          'bmi'
+        ]) &&
+        hasOnlyAllowedFields([
+          'id',
+          'date',
+          'weightKg',
+          'bmi',
+          'note',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidOptionalString(data, 'id', 1, 128) &&
+        isValidDateKey(data.date) &&
+        data.weightKg is number && data.weightKg > 0 && data.weightKg < 500 &&
+        isNumberInRange(data.bmi, 0, 200) &&
+        isValidOptionalNullableString(data, 'note', 0, 500) &&
+        isValidOptionalDateTime(data, 'createdAt') &&
+        isValidOptionalDateTime(data, 'updatedAt');
+    }
+
+    function isValidCustomFood(data) {
+      return hasRequiredFields([
+          'nameEn',
+          'nameBn',
+          'servingEn',
+          'servingBn',
+          'calories',
+          'proteinG',
+          'carbsG',
+          'fatG',
+          'category'
+        ]) &&
+        hasOnlyAllowedFields([
+          'id',
+          'nameEn',
+          'nameBn',
+          'servingEn',
+          'servingBn',
+          'calories',
+          'proteinG',
+          'carbsG',
+          'fatG',
+          'category',
+          'isCustom',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidOptionalString(data, 'id', 1, 128) &&
+        isValidString(data.nameEn, 0, 150) &&
+        isValidString(data.nameBn, 0, 150) &&
+        (data.nameEn.size() > 0 || data.nameBn.size() > 0) &&
+        isValidString(data.servingEn, 0, 100) &&
+        isValidString(data.servingBn, 0, 100) &&
+        isNumberInRange(data.calories, 0, 20000) &&
+        isNumberInRange(data.proteinG, 0, 1000) &&
+        isNumberInRange(data.carbsG, 0, 2000) &&
+        isNumberInRange(data.fatG, 0, 1000) &&
+        data.category in ['bengali', 'protein', 'grain', 'fruit', 'drink', 'custom'] &&
+        (!('isCustom' in data) || (data.isCustom is bool && data.isCustom == true)) &&
+        isValidOptionalDateTime(data, 'createdAt') &&
+        isValidOptionalDateTime(data, 'updatedAt');
+    }
+
+    function isValidTask(data, taskId) {
+      return hasRequiredFields([
+          'id',
+          'title',
+          'category',
+          'priority',
+          'recurringDaily',
+          'completedDates',
+          'completed',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        hasOnlyAllowedFields([
+          'id',
+          'title',
+          'notes',
+          'category',
+          'priority',
+          'dueTime',
+          'recurringDaily',
+          'completedDates',
+          'completed',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidString(data.id, 1, 128) &&
+        data.id == taskId &&
+        isValidString(data.title, 1, 200) &&
+        data.title.trim().size() > 0 &&
+        isValidOptionalNullableString(data, 'notes', 0, 1000) &&
+        data.category in ['workout', 'nutrition', 'hydration', 'recovery', 'personal'] &&
+        data.priority in ['low', 'medium', 'high'] &&
+        isValidOptionalNullableString(data, 'dueTime', 0, 20) &&
+        data.recurringDaily is bool &&
+        isValidList(data.completedDates, 400) &&
+        (data.completedDates.size() == 0 ||
+          (isValidDateKey(data.completedDates[0]) &&
+           isValidDateKey(data.completedDates[data.completedDates.size() - 1]))) &&
+        data.completed is bool &&
+        isValidDateTime(data.createdAt) &&
+        isValidDateTime(data.updatedAt);
+    }
+
+    // ===============================================================
+    // User-Scoped Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      // Strictly owner-only read/write to protect user PII and health metrics
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+        uidUnchanged() &&
+        isValidUserProfile(request.resource.data, userId);
+      allow update: if isOwner(userId) &&
+        uidNotModified() &&
+        isImmutableIfPresent('createdAt') &&
+        isValidUserProfile(request.resource.data, userId);
+      allow delete: if isOwner(userId);
+
+      // Daily summaries keyed by YYYY-MM-DD
+      match /dailySummaries/{dateId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidDailySummary(request.resource.data, dateId);
+        allow update: if isOwner(userId) &&
+          isImmutableIfPresent('date') &&
+          isValidDailySummary(request.resource.data, dateId);
+        allow delete: if isOwner(userId);
+      }
+
+      // Logged workout sessions
+      match /workouts/{workoutId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidWorkout(request.resource.data);
+        allow update: if isOwner(userId) &&
+          isImmutableIfPresent('id') &&
+          isImmutableIfPresent('createdAt') &&
+          isValidWorkout(request.resource.data);
+        allow delete: if isOwner(userId);
+      }
+
+      // User-defined workout templates
+      match /workoutTemplates/{templateId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidWorkoutTemplate(request.resource.data);
+        allow update: if isOwner(userId) &&
+          isImmutableIfPresent('id') &&
+          isImmutableIfPresent('createdAt') &&
+          isValidWorkoutTemplate(request.resource.data);
+        allow delete: if isOwner(userId);
+      }
+
+      // GPS tracked outdoor sessions (run/walk/cycle)
+      match /gpsSessions/{sessionId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidGpsSession(request.resource.data);
+        allow update: if isOwner(userId) &&
+          isImmutableIfPresent('id') &&
+          isImmutableIfPresent('createdAt') &&
+          isValidGpsSession(request.resource.data);
+        allow delete: if isOwner(userId);
+      }
+
+      // Nutrition / food log entries
+      match /foodLogs/{logId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidFoodLog(request.resource.data);
+        allow update: if isOwner(userId) &&
+          isImmutableIfPresent('id') &&
+          isImmutableIfPresent('createdAt') &&
+          isValidFoodLog(request.resource.data);
+        allow delete: if isOwner(userId);
+      }
+
+      // Body weight & BMI history logs
+      match /weightLogs/{logId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidWeightLog(request.resource.data);
+        allow update: if isOwner(userId) &&
+          isImmutableIfPresent('id') &&
+          isImmutableIfPresent('createdAt') &&
+          isValidWeightLog(request.resource.data);
+        allow delete: if isOwner(userId);
+      }
+
+      // Custom food items created by the user
+      match /customFoods/{foodId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidCustomFood(request.resource.data);
+        allow update: if isOwner(userId) &&
+          isImmutableIfPresent('id') &&
+          isImmutableIfPresent('createdAt') &&
+          isValidCustomFood(request.resource.data);
+        allow delete: if isOwner(userId);
+      }
+
+      // Daily tasks & routines
+      match /tasks/{taskId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidTask(request.resource.data, taskId);
+        allow update: if isOwner(userId) &&
+          areImmutableFieldsUnchanged(['id', 'createdAt']) &&
+          isValidTask(request.resource.data, taskId);
+        allow delete: if isOwner(userId);
+      }
+    }
+
+    // ===============================================================
+    // Default Deny — Explicitly block all other collections and paths
+    // ===============================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

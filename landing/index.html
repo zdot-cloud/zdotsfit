@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="oled">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ZdotsFit — Minimal OLED Fitness & Daily Routine App</title>
+  <meta name="description" content="ZdotsFit is a minimal, matte frosted-glass fitness tracking & daily task manager app for Android with true OLED pure black battery saver mode." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root[data-theme="oled"] {
+      --bg: #000000;
+      --surface: rgba(255, 255, 255, 0.036);
+      --surface-elevated: rgba(255, 255, 255, 0.062);
+      --border: rgba(255, 255, 255, 0.09);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text: #f4f4f5;
+      --text-sec: #a1a1aa;
+      --text-muted: #71717a;
+      --accent: #818cf8;
+      --accent-soft: rgba(99, 102, 241, 0.16);
+      --emerald: #34d399;
+      --sky: #38bdf8;
+      --amber: #fbbf24;
+      --glass-nav: rgba(10, 10, 12, 0.8);
+      --indicator: rgba(255, 255, 255, 0.14);
+      --orb-opacity: 0.18;
+    }
+
+    :root[data-theme="light"] {
+      --bg: #f4f5f8;
+      --surface: rgba(255, 255, 255, 0.74);
+      --surface-elevated: rgba(255, 255, 255, 0.92);
+      --border: rgba(15, 23, 42, 0.08);
+      --border-strong: rgba(15, 23, 42, 0.15);
+      --text: #09090b;
+      --text-sec: #52525b;
+      --text-muted: #71717a;
+      --accent: #4f46e5;
+      --accent-soft: rgba(79, 70, 229, 0.1);
+      --emerald: #059669;
+      --sky: #0284c7;
+      --amber: #d97706;
+      --glass-nav: rgba(255, 255, 255, 0.78);
+      --indicator: rgba(15, 23, 42, 0.085);
+      --orb-opacity: 0.24;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+      transition: background 0.3s ease, color 0.3s ease;
+    }
+
+    .orb {
+      position: fixed;
+      border-radius: 9999px;
+      filter: blur(110px);
+      opacity: var(--orb-opacity);
+      pointer-events: none;
+      z-index: 0;
+    }
+    .orb-1 { width: 340px; height: 340px; top: -120px; left: -100px; background: #6366f1; }
+    .orb-2 { width: 320px; height: 320px; bottom: -100px; right: -100px; background: #10b981; }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 24px 20px 96px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 56px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 19px;
+      letter-spacing: -0.5px;
+    }
+
+    .brand-dot {
+      width: 28px;
+      height: 28px;
+      border-radius: 9px;
+      background: var(--accent-soft);
+      border: 1px solid var(--border-strong);
+      display: grid;
+      place-items: center;
+      color: var(--accent);
+      font-size: 13px;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pill-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-sec);
+      padding: 8px 14px;
+      border-radius: 9999px;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      transition: all 0.2s ease;
+    }
+    .pill-btn:hover {
+      border-color: var(--border-strong);
+      color: var(--text);
+    }
+
+    .hero {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 44px;
+      align-items: center;
+      margin-bottom: 72px;
+    }
+
+    @media (max-width: 840px) {
+      .hero { grid-template-columns: 1fr; gap: 36px; }
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 13px;
+      border-radius: 9999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-sec);
+      font-size: 11.5px;
+      font-weight: 500;
+      margin-bottom: 18px;
+    }
+    .eyebrow .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--emerald);
+    }
+
+    h1 {
+      font-size: clamp(34px, 5vw, 52px);
+      line-height: 1.08;
+      letter-spacing: -1.4px;
+      font-weight: 700;
+      margin-bottom: 18px;
+    }
+
+    .lead {
+      color: var(--text-sec);
+      font-size: 15.5px;
+      line-height: 1.65;
+      max-width: 500px;
+      margin-bottom: 28px;
+    }
+
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .download-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 14px 26px;
+      border-radius: 9999px;
+      background: var(--accent);
+      color: #ffffff;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 14.5px;
+      transition: transform 0.2s ease, opacity 0.2s ease;
+    }
+    .download-btn:hover { transform: translateY(-1px); opacity: 0.93; }
+
+    .meta-badge {
+      font-size: 12px;
+      color: var(--text-muted);
+      padding: 8px 14px;
+      border-radius: 9999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    /* Interactive OLED Phone Mockup with Liquid Frosted Bottom Nav */
+    .phone-frame {
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+      border-radius: 38px;
+      padding: 20px 16px 16px;
+      max-width: 340px;
+      width: 100%;
+      margin: 0 auto;
+      box-shadow: 0 28px 60px rgba(0, 0, 0, 0.55);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .phone-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    .phone-eyebrow {
+      font-size: 9.5px;
+      letter-spacing: 1.8px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+    .phone-title {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+    }
+    .phone-chip {
+      font-size: 11px;
+      padding: 5px 10px;
+      border-radius: 9999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--emerald);
+      font-weight: 600;
+    }
+
+    .mock-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 14px;
+      margin-bottom: 10px;
+    }
+
+    .mock-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .mock-val {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+    }
+    .mock-lbl {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .task-item {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 7px 0;
+      font-size: 12px;
+      color: var(--text-sec);
+    }
+    .task-dot {
+      width: 15px;
+      height: 15px;
+      border-radius: 5px;
+      border: 1.5px solid var(--emerald);
+      display: grid;
+      place-items: center;
+      font-size: 10px;
+      color: #000;
+    }
+    .task-dot.done { background: var(--emerald); }
+
+    /* Signature Liquid Frosted Pill Nav inside Phone */
+    .glass-nav {
+      position: relative;
+      display: flex;
+      align-items: center;
+      height: 58px;
+      padding: 5px;
+      border-radius: 9999px;
+      background: var(--glass-nav);
+      border: 1px solid var(--border-strong);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      touch-action: none;
+      user-select: none;
+      cursor: grab;
+    }
+    .liquid-pill {
+      position: absolute;
+      top: 5px;
+      bottom: 5px;
+      left: 0;
+      border-radius: 9999px;
+      background: var(--indicator);
+      border: 1px solid var(--border);
+      pointer-events: none;
+      transition: transform 0.34s cubic-bezier(0.22, 1.25, 0.36, 1);
+    }
+    .nav-btn {
+      position: relative;
+      z-index: 2;
+      flex: 1;
+      height: 100%;
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-size: 10px;
+      font-weight: 600;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      cursor: pointer;
+    }
+    .nav-btn.active { color: var(--text); }
+
+    .section-title {
+      font-size: 12px;
+      letter-spacing: 1.8px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 18px;
+    }
+
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 14px;
+      margin-bottom: 56px;
+    }
+
+    .glass-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 22px;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      transition: border-color 0.2s ease, transform 0.2s ease;
+    }
+    .glass-card:hover {
+      border-color: var(--border-strong);
+      transform: translateY(-2px);
+    }
+    .glass-card h3 {
+      font-size: 15.5px;
+      font-weight: 600;
+      margin-bottom: 8px;
+      letter-spacing: -0.2px;
+    }
+    .glass-card p {
+      font-size: 13px;
+      line-height: 1.58;
+      color: var(--text-sec);
+    }
+
+    .install-card {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+    }
+
+    footer {
+      margin-top: 56px;
+      padding-top: 22px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+
+  <div class="container">
+    <header>
+      <div class="brand">
+        <span class="brand-dot">Z</span>
+        <span>ZdotsFit</span>
+      </div>
+      <div class="controls">
+        <button id="langBtn" class="pill-btn" type="button">বাংলা</button>
+        <button id="themeBtn" class="pill-btn" type="button">Light Mode</button>
+      </div>
+    </header>
+
+    <section class="hero">
+      <div>
+        <div class="eyebrow">
+          <span class="dot"></span>
+          <span data-i18n="badge">True OLED #000000 Battery Saver · Android APK</span>
+        </div>
+        <h1 data-i18n="headline">Minimal fitness &amp; daily routine, sculpted in matte glass.</h1>
+        <p class="lead" data-i18n="lead">
+          Track workouts, daily tasks, steps, hydration, Bangladeshi &amp; global nutrition, BMI trends, and live GPS routes — powered by a fluid frosted floating navigation bar.
+        </p>
+        <div class="cta-row">
+          <a class="download-btn" href="./downloads/ZdotsFit-v1.0.0.apk" download>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span data-i18n="download">Download Android APK</span>
+          </a>
+          <span class="meta-badge">v1.0.0 · Android 8+ · arm64</span>
+        </div>
+      </div>
+
+      <!-- Interactive Phone Showcase -->
+      <div class="phone-frame">
+        <div class="phone-header">
+          <div>
+            <div class="phone-eyebrow">DAILY RHYTHM</div>
+            <div id="phoneTitle" class="phone-title">Home</div>
+          </div>
+          <span class="phone-chip">OLED #000</span>
+        </div>
+
+        <div class="mock-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <div>
+              <div class="mock-val">8,420</div>
+              <div class="mock-lbl">Steps · 412 kcal burned</div>
+            </div>
+            <div style="width:46px;height:46px;border-radius:50%;border:4px solid var(--accent);display:grid;place-items:center;font-size:11px;font-weight:700;">84%</div>
+          </div>
+        </div>
+
+        <div class="mock-grid">
+          <div class="mock-card" style="margin-bottom:0;">
+            <div class="mock-val" style="color:var(--sky);">2.0L</div>
+            <div class="mock-lbl">Hydration · 80%</div>
+          </div>
+          <div class="mock-card" style="margin-bottom:0;">
+            <div class="mock-val" style="color:var(--amber);">1,740</div>
+            <div class="mock-lbl">kcal · 460 left</div>
+          </div>
+        </div>
+
+        <div class="mock-card">
+          <div style="font-size:11px;font-weight:600;color:var(--text-muted);margin-bottom:6px;">TODAY'S TASKS</div>
+          <div class="task-item"><span class="task-dot done">✓</span><span style="text-decoration:line-through;opacity:0.6;">Drink 500ml morning water</span></div>
+          <div class="task-item"><span class="task-dot done">✓</span><span style="text-decoration:line-through;opacity:0.6;">30 min strength session</span></div>
+          <div class="task-item"><span class="task-dot"></span><span>Hit 140g protein target</span></div>
+        </div>
+
+        <nav id="demoNav" class="glass-nav" aria-label="Interactive Nav Demo">
+          <div id="demoPill" class="liquid-pill"></div>
+          <button class="nav-btn active" data-idx="0" data-title="Home"><span>●</span><span>Home</span></button>
+          <button class="nav-btn" data-idx="1" data-title="Workouts"><span>◆</span><span>Train</span></button>
+          <button class="nav-btn" data-idx="2" data-title="GPS Track"><span>◎</span><span>Run</span></button>
+          <button class="nav-btn" data-idx="3" data-title="Nutrition"><span>◈</span><span>Eat</span></button>
+          <button class="nav-btn" data-idx="4" data-title="Progress"><span>▲</span><span>Stats</span></button>
+        </nav>
+      </div>
+    </section>
+
+    <div class="section-title" data-i18n="featuresHeading">BUILT FOR SPEED &amp; CLARITY</div>
+    <section class="features-grid">
+      <article class="glass-card">
+        <h3 data-i18n="f1Title">True OLED Pure Black</h3>
+        <p data-i18n="f1Desc">Zero-luminance #000000 AMOLED canvas engineered to save battery, paired with a crisp porcelain Light Mode.</p>
+      </article>
+      <article class="glass-card">
+        <h3 data-i18n="f2Title">Liquid Frosted Navigation</h3>
+        <p data-i18n="f2Desc">Drag, swipe, or tap across the floating frosted pill with elastic spring physics, rubber-banding, and haptics.</p>
+      </article>
+      <article class="glass-card">
+        <h3 data-i18n="f3Title">Daily Task &amp; Routine Manager</h3>
+        <p data-i18n="f3Desc">Organize recurring daily habits, workout tasks, priorities, and due times with one-tap checkoffs on Home.</p>
+      </article>
+      <article class="glass-card">
+        <h3 data-i18n="f4Title">Workouts, GPS &amp; Nutrition</h3>
+        <p data-i18n="f4Desc">Log sets with auto rest timer &amp; PR tracking, map live GPS runs, and log Bangladeshi &amp; global foods offline or with Firebase sync.</p>
+      </article>
+    </section>
+
+    <section class="glass-card install-card">
+      <div>
+        <h3 data-i18n="installTitle">Install ZdotsFit on Android</h3>
+        <p data-i18n="installDesc">Download the APK, open it on your Android device, and allow "Install unknown apps" once to get started in seconds.</p>
+      </div>
+      <a class="download-btn" href="./downloads/ZdotsFit-v1.0.0.apk" download data-i18n="download">Download Android APK</a>
+    </section>
+
+    <footer>
+      <span>ZdotsFit · Minimal OLED Fitness &amp; Routine Companion</span>
+      <span>English + বাংলা · Offline-first + Firebase Sync</span>
+    </footer>
+  </div>
+
+  <script>
+    const I18N = {
+      en: {
+        badge: 'True OLED #000000 Battery Saver · Android APK',
+        headline: 'Minimal fitness & daily routine, sculpted in matte glass.',
+        lead: 'Track workouts, daily tasks, steps, hydration, Bangladeshi & global nutrition, BMI trends, and live GPS routes — powered by a fluid frosted floating navigation bar.',
+        download: 'Download Android APK',
+        featuresHeading: 'BUILT FOR SPEED & CLARITY',
+        f1Title: 'True OLED Pure Black',
+        f1Desc: 'Zero-luminance #000000 AMOLED canvas engineered to save battery, paired with a crisp porcelain Light Mode.',
+        f2Title: 'Liquid Frosted Navigation',
+        f2Desc: 'Drag, swipe, or tap across the floating frosted pill with elastic spring physics, rubber-banding, and haptics.',
+        f3Title: 'Daily Task & Routine Manager',
+        f3Desc: 'Organize recurring daily habits, workout tasks, priorities, and due times with one-tap checkoffs on Home.',
+        f4Title: 'Workouts, GPS & Nutrition',
+        f4Desc: 'Log sets with auto rest timer & PR tracking, map live GPS runs, and log Bangladeshi & global foods offline or with Firebase sync.',
+        installTitle: 'Install ZdotsFit on Android',
+        installDesc: 'Download the APK, open it on your Android device, and allow "Install unknown apps" once to get started in seconds.',
+      },
+      bn: {
+        badge: 'পিওর OLED #000000 ব্যাটারি সেভার · Android APK',
+        headline: 'মিনিমাল ফিটনেস ও ডেইলি টাস্ক ম্যানেজার, হালকা গ্লাসি ডিজাইনে।',
+        lead: 'ওয়ার্কআউট, ডেইলি টাস্ক ও রুটিন, স্টেপস, পানি, বাংলাদেশি খাবারের ক্যালরি, BMI অ্যানালিটিক্স এবং লাইভ GPS রান ট্র্যাক করুন—স্মুথ লিকুইড ফ্রস্টেড ফ্লোটিং নেভিগেশন বারসহ।',
+        download: 'Android APK ডাউনলোড করুন',
+        featuresHeading: 'ফিচার হাইলাইটস',
+        f1Title: 'পিওর OLED ডার্ক মোড',
+        f1Desc: 'ব্যাটারি সেভ করার জন্য খাঁটি #000000 অ্যামোলেড ব্ল্যাক থিম এবং সাথে পরিচ্ছন্ন লাইট মোড।',
+        f2Title: 'লিকুইড ফ্রস্টেড নেভিগেশন',
+        f2Desc: 'ট্যাপ বা ড্র্যাগ করে স্প্রিং ফিজিক্সসহ ফ্লোটিং গ্লাস পিল নেভিগেশন অভিজ্ঞতা।',
+        f3Title: 'ডেইলি টাস্ক ও রুটিন ম্যানেজার',
+        f3Desc: 'প্রতিদিনের ফিটনেস অভ্যাস, জরুরি টাস্ক, সময় ও ক্যাটাগরি সাজিয়ে হোম স্ক্রিন থেকেই ট্র্যাক করুন।',
+        f4Title: 'ওয়ার্কআউট, GPS ও ডায়েট ট্র্যাকার',
+        f4Desc: 'অটো রেস্ট টাইমার, PR ডিটেকশন, লাইভ ম্যাপ রান এবং ভাত-ডাল-মাছসহ ফুড ক্যালরি লগিং।',
+        installTitle: 'Android ফোনে ইন্সটল করুন',
+        installDesc: 'APK ফাইলটি ডাউনলোড করে ফোনে ওপেন করুন এবং একবার "Install unknown apps" অনুমতি দিলেই ব্যবহার শুরু করতে পারবেন।',
+      },
+    };
+
+    let lang = 'en';
+    const langBtn = document.getElementById('langBtn');
+    const themeBtn = document.getElementById('themeBtn');
+
+    langBtn.addEventListener('click', () => {
+      lang = lang === 'en' ? 'bn' : 'en';
+      langBtn.textContent = lang === 'en' ? 'বাংলা' : 'English';
+      document.querySelectorAll('[data-i18n]').forEach((el) => {
+        const key = el.getAttribute('data-i18n');
+        if (I18N[lang][key]) el.textContent = I18N[lang][key];
+      });
+    });
+
+    themeBtn.addEventListener('click', () => {
+      const root = document.documentElement;
+      const next = root.getAttribute('data-theme') === 'oled' ? 'light' : 'oled';
+      root.setAttribute('data-theme', next);
+      themeBtn.textContent = next === 'oled' ? 'Light Mode' : 'OLED Black';
+    });
+
+    // Interactive Liquid Pill Demo
+    const nav = document.getElementById('demoNav');
+    const pill = document.getElementById('demoPill');
+    const btns = Array.from(nav.querySelectorAll('.nav-btn'));
+    const phoneTitle = document.getElementById('phoneTitle');
+    let activeIdx = 0;
+
+    function updatePill(idx) {
+      activeIdx = Math.max(0, Math.min(btns.length - 1, idx));
+      const pad = 5;
+      const itemW = (nav.clientWidth - pad * 2) / btns.length;
+      pill.style.width = itemW + 'px';
+      pill.style.transform = `translate3d(${pad + activeIdx * itemW}px, 0, 0)`;
+      btns.forEach((b, i) => b.classList.toggle('active', i === activeIdx));
+      phoneTitle.textContent = btns[activeIdx].dataset.title;
+    }
+
+    btns.forEach((b, i) => b.addEventListener('click', () => updatePill(i)));
+    window.addEventListener('resize', () => updatePill(activeIdx));
+    updatePill(0);
+  </script>
+</body>
+</html>
