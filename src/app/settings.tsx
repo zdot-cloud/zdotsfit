@@ -67,6 +67,11 @@ export default function SettingsScreen() {
   return (
     <AmbientBackdrop orbKey="home">
       <ScrollView
+        style={styles.flex}
+        nestedScrollEnabled
+        overScrollMode="always"
+        keyboardShouldPersistTaps="handled"
+        scrollEventThrottle={16}
         contentContainerStyle={[
           styles.scroll,
           { paddingTop: insets.top + 14, paddingBottom: insets.bottom + 40 },
@@ -305,6 +310,7 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
   scroll: { paddingHorizontal: 18 },
   topBar: {
     flexDirection: 'row',

@@ -81,6 +81,11 @@ export default function OnboardingScreen() {
   return (
     <AmbientBackdrop orbKey="stats">
       <ScrollView
+        style={{ flex: 1 }}
+        nestedScrollEnabled
+        overScrollMode="always"
+        keyboardShouldPersistTaps="handled"
+        scrollEventThrottle={16}
         contentContainerStyle={[
           styles.scroll,
           { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 40 },

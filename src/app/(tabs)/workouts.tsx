@@ -14,6 +14,7 @@ import { Dumbbell, Play, Plus, Search, Timer } from 'lucide-react-native';
 import { AmbientBackdrop } from '@/components/AmbientBackdrop';
 import { GlassCard } from '@/components/GlassCard';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { SlideScene } from '@/components/SlideScene';
 import { EXERCISE_LIBRARY, WORKOUT_TEMPLATES } from '@/data/exercises';
 import { useFitnessStore } from '@/store/useFitnessStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
@@ -79,13 +80,19 @@ export default function WorkoutsScreen() {
 
   return (
     <AmbientBackdrop orbKey="train">
-      <ScrollView
-        contentContainerStyle={[
-          styles.scroll,
-          { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 124 },
-        ]}
-        showsVerticalScrollIndicator={false}
-      >
+      <SlideScene>
+        <ScrollView
+          style={styles.flex}
+          nestedScrollEnabled
+          overScrollMode="always"
+          keyboardShouldPersistTaps="handled"
+          scrollEventThrottle={16}
+          contentContainerStyle={[
+            styles.scroll,
+            { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 124 },
+          ]}
+          showsVerticalScrollIndicator={false}
+        >
         <ScreenHeader eyebrow={t('train.eyebrow')} title={t('train.title')} />
 
         {/* Active Session Resume Banner */}
@@ -138,6 +145,7 @@ export default function WorkoutsScreen() {
         </Text>
         <ScrollView
           horizontal
+          nestedScrollEnabled
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.templateRow}
         >
@@ -194,6 +202,7 @@ export default function WorkoutsScreen() {
 
         <ScrollView
           horizontal
+          nestedScrollEnabled
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.filterRow}
         >
@@ -314,12 +323,14 @@ export default function WorkoutsScreen() {
             })
           )}
         </GlassCard>
-      </ScrollView>
+        </ScrollView>
+      </SlideScene>
     </AmbientBackdrop>
   );
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
   scroll: {
     paddingHorizontal: 18,
   },

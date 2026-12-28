@@ -93,7 +93,7 @@ function RootNavigator() {
         screenOptions={{
           headerShown: false,
           contentStyle: { backgroundColor: theme.bg },
-          animation: 'fade',
+          animation: 'slide_from_right',
         }}
       >
         <Stack.Screen name="(tabs)" />

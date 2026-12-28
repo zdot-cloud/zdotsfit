@@ -16,6 +16,7 @@ export function GpsRouteMap({ route, height = 240, emptyLabel }: GpsRouteMapProp
   if (route.length === 0) {
     return (
       <View
+        pointerEvents="none"
         style={[
           styles.empty,
           {
@@ -56,6 +57,7 @@ export function GpsRouteMap({ route, height = 240, emptyLabel }: GpsRouteMapProp
 
   return (
     <View
+      pointerEvents="none"
       style={[
         styles.container,
         {

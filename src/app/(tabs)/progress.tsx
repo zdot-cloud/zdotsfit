@@ -16,6 +16,7 @@ import { AmbientBackdrop } from '@/components/AmbientBackdrop';
 import { GlassCard } from '@/components/GlassCard';
 import { MinimalBarChart, MinimalLineChart } from '@/components/MiniCharts';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { SlideScene } from '@/components/SlideScene';
 import { useFitnessStore } from '@/store/useFitnessStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { useTheme } from '@/theme/ThemeContext';
@@ -117,13 +118,19 @@ export default function ProgressScreen() {
 
   return (
     <AmbientBackdrop orbKey="stats">
-      <ScrollView
-        contentContainerStyle={[
-          styles.scroll,
-          { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 124 },
-        ]}
-        showsVerticalScrollIndicator={false}
-      >
+      <SlideScene>
+        <ScrollView
+          style={styles.flex}
+          nestedScrollEnabled
+          overScrollMode="always"
+          keyboardShouldPersistTaps="handled"
+          scrollEventThrottle={16}
+          contentContainerStyle={[
+            styles.scroll,
+            { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 124 },
+          ]}
+          showsVerticalScrollIndicator={false}
+        >
         <ScreenHeader eyebrow={t('stats.eyebrow')} title={t('stats.title')} />
 
         {/* Body & BMI Hero Card */}
@@ -255,12 +262,14 @@ export default function ProgressScreen() {
             ))
           )}
         </GlassCard>
-      </ScrollView>
+        </ScrollView>
+      </SlideScene>
     </AmbientBackdrop>
   );
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
   scroll: { paddingHorizontal: 18 },
   sectionGap: { marginBottom: 14 },
   bmiTopRow: {

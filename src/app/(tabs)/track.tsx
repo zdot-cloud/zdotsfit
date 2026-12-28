@@ -25,6 +25,7 @@ import { AmbientBackdrop } from '@/components/AmbientBackdrop';
 import { GlassCard } from '@/components/GlassCard';
 import { GpsRouteMap } from '@/components/GpsRouteMap';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { SlideScene } from '@/components/SlideScene';
 import { useFitnessStore } from '@/store/useFitnessStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { useTheme } from '@/theme/ThemeContext';
@@ -213,13 +214,19 @@ export default function TrackScreen() {
 
   return (
     <AmbientBackdrop orbKey="track">
-      <ScrollView
-        contentContainerStyle={[
-          styles.scroll,
-          { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 124 },
-        ]}
-        showsVerticalScrollIndicator={false}
-      >
+      <SlideScene>
+        <ScrollView
+          style={styles.flex}
+          nestedScrollEnabled
+          overScrollMode="always"
+          keyboardShouldPersistTaps="handled"
+          scrollEventThrottle={16}
+          contentContainerStyle={[
+            styles.scroll,
+            { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 124 },
+          ]}
+          showsVerticalScrollIndicator={false}
+        >
         <ScreenHeader eyebrow={t('track.eyebrow')} title={t('track.title')} />
 
         {/* Activity Mode Selector */}
@@ -436,12 +443,14 @@ export default function TrackScreen() {
             })
           )}
         </GlassCard>
-      </ScrollView>
+        </ScrollView>
+      </SlideScene>
     </AmbientBackdrop>
   );
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
   scroll: { paddingHorizontal: 18 },
   modeRow: {
     flexDirection: 'row',

@@ -187,6 +187,11 @@ export default function ActiveWorkoutScreen() {
 
         {/* Exercise Cards */}
         <ScrollView
+          style={styles.flex}
+          nestedScrollEnabled
+          overScrollMode="always"
+          keyboardShouldPersistTaps="handled"
+          scrollEventThrottle={16}
           contentContainerStyle={[
             styles.scroll,
             { paddingBottom: insets.bottom + 40 },
@@ -403,6 +408,7 @@ export default function ActiveWorkoutScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
+  flex: { flex: 1 },
   emptyWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   topBar: {
     flexDirection: 'row',

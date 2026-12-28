@@ -27,6 +27,7 @@ import { ActivityRings } from '@/components/ActivityRings';
 import { AmbientBackdrop } from '@/components/AmbientBackdrop';
 import { GlassCard } from '@/components/GlassCard';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { SlideScene } from '@/components/SlideScene';
 import { usePedometerSync } from '@/hooks/usePedometer';
 import { useFitnessStore } from '@/store/useFitnessStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
@@ -132,13 +133,19 @@ export default function HomeScreen() {
 
   return (
     <AmbientBackdrop orbKey="home">
-      <ScrollView
-        contentContainerStyle={[
-          styles.scroll,
-          { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 124 },
-        ]}
-        showsVerticalScrollIndicator={false}
-      >
+      <SlideScene>
+        <ScrollView
+          style={styles.flex}
+          nestedScrollEnabled
+          overScrollMode="always"
+          keyboardShouldPersistTaps="handled"
+          scrollEventThrottle={16}
+          contentContainerStyle={[
+            styles.scroll,
+            { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 124 },
+          ]}
+          showsVerticalScrollIndicator={false}
+        >
         <ScreenHeader
           eyebrow={t('home.eyebrow')}
           title={`${t('home.greeting')}, ${profile?.name?.split(' ')[0] || 'Athlete'}`}
@@ -492,12 +499,14 @@ export default function HomeScreen() {
             ))
           )}
         </GlassCard>
-      </ScrollView>
+        </ScrollView>
+      </SlideScene>
     </AmbientBackdrop>
   );
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
   scroll: {
     paddingHorizontal: 18,
   },

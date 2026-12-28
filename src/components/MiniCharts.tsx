@@ -32,7 +32,7 @@ export function MinimalBarChart({
   const trackColor = theme.mode === 'dark' ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.06)';
 
   return (
-    <View>
+    <View pointerEvents="none">
       <Svg width="100%" height={height} viewBox={`0 0 ${chartW} ${height}`}>
         {data.map((item, idx) => {
           const x = idx * (barW + barGap);
@@ -120,7 +120,7 @@ export function MinimalLineChart({
       : '';
 
   return (
-    <View>
+    <View pointerEvents="none">
       <Svg width="100%" height={height} viewBox={`0 0 ${chartW} ${height}`}>
         <Defs>
           <LinearGradient id="lineAreaGrad" x1="0" y1="0" x2="0" y2="1">

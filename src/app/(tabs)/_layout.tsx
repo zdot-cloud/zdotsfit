@@ -17,7 +17,7 @@ export default function TabsLayout() {
       screenOptions={{
         headerShown: false,
         sceneStyle: { backgroundColor: theme.bg },
-        animation: 'fade',
+        animation: 'shift',
       }}
     >
       <Tabs.Screen name="index" />

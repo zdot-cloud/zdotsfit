@@ -16,6 +16,7 @@ import { Droplets, Minus, Plus, Search, Trash2, X } from 'lucide-react-native';
 import { AmbientBackdrop } from '@/components/AmbientBackdrop';
 import { GlassCard } from '@/components/GlassCard';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { SlideScene } from '@/components/SlideScene';
 import { FOOD_PRESETS } from '@/data/foods';
 import { useFitnessStore } from '@/store/useFitnessStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
@@ -129,13 +130,19 @@ export default function NutritionScreen() {
 
   return (
     <AmbientBackdrop orbKey="eat">
-      <ScrollView
-        contentContainerStyle={[
-          styles.scroll,
-          { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 124 },
-        ]}
-        showsVerticalScrollIndicator={false}
-      >
+      <SlideScene>
+        <ScrollView
+          style={styles.flex}
+          nestedScrollEnabled
+          overScrollMode="always"
+          keyboardShouldPersistTaps="handled"
+          scrollEventThrottle={16}
+          contentContainerStyle={[
+            styles.scroll,
+            { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 124 },
+          ]}
+          showsVerticalScrollIndicator={false}
+        >
         <ScreenHeader eyebrow={t('eat.eyebrow')} title={t('eat.title')} />
 
         {/* Daily Calorie & Macro Summary Card */}
@@ -532,12 +539,14 @@ export default function NutritionScreen() {
             </View>
           </View>
         </Modal>
-      </ScrollView>
+        </ScrollView>
+      </SlideScene>
     </AmbientBackdrop>
   );
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
   scroll: { paddingHorizontal: 18 },
   sectionGap: { marginBottom: 14 },
   calHeader: {

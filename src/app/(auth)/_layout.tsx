@@ -9,7 +9,7 @@ export default function AuthLayout() {
       screenOptions={{
         headerShown: false,
         contentStyle: { backgroundColor: theme.bg },
-        animation: 'fade',
+        animation: 'slide_from_right',
       }}
     />
   );

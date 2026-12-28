@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -13,7 +14,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Globe, Moon, Sparkles, Sun } from 'lucide-react-native';
+import { Globe, Moon, Sun } from 'lucide-react-native';
 import { AmbientBackdrop } from '@/components/AmbientBackdrop';
 import { GlassCard } from '@/components/GlassCard';
 import { isFirebaseConfigured } from '@/services/firebase/config';
@@ -75,11 +76,15 @@ export default function LoginScreen() {
         style={styles.flex}
       >
         <ScrollView
+          style={styles.flex}
+          nestedScrollEnabled
+          overScrollMode="always"
           contentContainerStyle={[
             styles.scroll,
             { paddingTop: insets.top + 20, paddingBottom: insets.bottom + 32 },
           ]}
           keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
         >
           {/* Minimal Quick Controls (Theme + Language) */}
           <View style={styles.topRow}>
@@ -119,10 +124,14 @@ export default function LoginScreen() {
             <View
               style={[
                 styles.brandBadge,
-                { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
+                { backgroundColor: theme.surface, borderColor: theme.borderStrong },
               ]}
             >
-              <Sparkles size={16} color={theme.accent} />
+              <Image
+                source={require('../../../assets/splash-icon.png')}
+                style={styles.brandLogo}
+                resizeMode="contain"
+              />
             </View>
             <Text style={[styles.brand, { color: theme.textPrimary }]}>ZdotsFit</Text>
             <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
@@ -285,13 +294,17 @@ const styles = StyleSheet.create({
     marginBottom: 28,
   },
   brandBadge: {
-    width: 40,
-    height: 40,
-    borderRadius: 14,
+    width: 56,
+    height: 56,
+    borderRadius: 16,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 14,
+  },
+  brandLogo: {
+    width: 38,
+    height: 38,
   },
   brand: {
     fontSize: 34,

@@ -154,6 +154,11 @@ export default function TaskManagerScreen() {
         </View>
 
         <ScrollView
+          style={styles.flex}
+          nestedScrollEnabled
+          overScrollMode="always"
+          keyboardShouldPersistTaps="handled"
+          scrollEventThrottle={16}
           contentContainerStyle={[
             styles.scroll,
             { paddingBottom: insets.bottom + 40 },
@@ -186,6 +191,7 @@ export default function TaskManagerScreen() {
           {/* Category Filter Chips */}
           <ScrollView
             horizontal
+            nestedScrollEnabled
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.filterRow}
           >
@@ -481,6 +487,7 @@ export default function TaskManagerScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  flex: { flex: 1 },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',

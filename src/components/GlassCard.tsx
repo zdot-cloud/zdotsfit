@@ -44,6 +44,7 @@ export function GlassCard({
     >
       {frosted && Platform.OS !== 'web' ? (
         <BlurView
+          pointerEvents="none"
           intensity={theme.mode === 'dark' ? 24 : 36}
           tint={theme.blurTint}
           style={StyleSheet.absoluteFill}

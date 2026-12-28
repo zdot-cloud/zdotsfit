@@ -39,7 +39,7 @@ export function ActivityRings({
   const trackColor = theme.mode === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.07)';
 
   return (
-    <View style={[styles.container, { width: size, height: size }]}>
+    <View pointerEvents="none" style={[styles.container, { width: size, height: size }]}>
       <Svg width={size} height={size}>
         {rings.map((ring, idx) => {
           const circumference = 2 * Math.PI * ring.r;
