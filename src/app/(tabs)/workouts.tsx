@@ -80,20 +80,21 @@ export default function WorkoutsScreen() {
 
   return (
     <AmbientBackdrop orbKey="train">
+      <ScreenHeader eyebrow={t('train.eyebrow')} title={t('train.title')} />
       <SlideScene>
         <ScrollView
           style={styles.flex}
           nestedScrollEnabled
-          overScrollMode="always"
+          overScrollMode="never"
+          bounces={false}
           keyboardShouldPersistTaps="handled"
           scrollEventThrottle={16}
           contentContainerStyle={[
             styles.scroll,
-            { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 124 },
+            { paddingTop: 14, paddingBottom: insets.bottom + 124 },
           ]}
           showsVerticalScrollIndicator={false}
         >
-        <ScreenHeader eyebrow={t('train.eyebrow')} title={t('train.title')} />
 
         {/* Active Session Resume Banner */}
         {activeWorkout ? (
@@ -235,7 +236,12 @@ export default function WorkoutsScreen() {
         </ScrollView>
 
         <GlassCard style={styles.sectionGap} contentStyle={{ paddingVertical: 6, paddingHorizontal: 14 }}>
-          {filteredExercises.slice(0, 12).map((ex, idx) => {
+          {filteredExercises.length === 0 ? (
+            <Text style={[styles.emptyText, { color: theme.textMuted }]}>
+              {t('train.searchExercises')}
+            </Text>
+          ) : (
+            filteredExercises.map((ex, idx) => {
             const label = language === 'bn' ? ex.nameBn : ex.nameEn;
             const altLabel = language === 'bn' ? ex.nameEn : ex.nameBn;
             return (
@@ -269,7 +275,8 @@ export default function WorkoutsScreen() {
                 </View>
               </Pressable>
             );
-          })}
+          })
+          )}
         </GlassCard>
 
         {/* Workout History */}

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Platform,
   Pressable,
@@ -43,7 +43,7 @@ import {
 const ACTIVITIES: GpsActivityType[] = ['run', 'walk', 'cycle'];
 
 export default function TrackScreen() {
-  const { theme } = useTheme();
+  const { theme, isDark } = useTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
 
@@ -60,6 +60,8 @@ export default function TrackScreen() {
   const [hasPermission, setHasPermission] = useState<boolean | null>(null);
 
   const watcherRef = useRef<Location.LocationSubscription | null>(null);
+  const segmentStartMsRef = useRef<number | null>(null);
+  const accumulatedMsRef = useRef<number>(0);
 
   const requestLocationPerm = useCallback(async (): Promise<boolean> => {
     if (Platform.OS === 'web') {
@@ -99,8 +101,11 @@ export default function TrackScreen() {
   useEffect(() => {
     if (status !== 'tracking') return;
     const id = setInterval(() => {
-      setElapsedSec((prev) => prev + 1);
-    }, 1000);
+      const runningMs = segmentStartMsRef.current
+        ? Math.max(0, Date.now() - segmentStartMsRef.current)
+        : 0;
+      setElapsedSec(Math.floor((accumulatedMsRef.current + runningMs) / 1000));
+    }, 500);
     return () => clearInterval(id);
   }, [status]);
 
@@ -137,8 +142,10 @@ export default function TrackScreen() {
     if (status === 'idle') {
       setRoute([]);
       setElapsedSec(0);
+      accumulatedMsRef.current = 0;
       setStartedAt(new Date().toISOString());
     }
+    segmentStartMsRef.current = Date.now();
     setStatus('tracking');
     await startLocationWatch();
   };
@@ -146,18 +153,28 @@ export default function TrackScreen() {
   const handlePause = () => {
     watcherRef.current?.remove();
     watcherRef.current = null;
+    if (segmentStartMsRef.current) {
+      accumulatedMsRef.current += Math.max(0, Date.now() - segmentStartMsRef.current);
+      segmentStartMsRef.current = null;
+    }
+    setElapsedSec(Math.floor(accumulatedMsRef.current / 1000));
     setStatus('paused');
   };
 
   const handleFinish = () => {
     watcherRef.current?.remove();
     watcherRef.current = null;
+    if (segmentStartMsRef.current) {
+      accumulatedMsRef.current += Math.max(0, Date.now() - segmentStartMsRef.current);
+      segmentStartMsRef.current = null;
+    }
+    const finalElapsed = Math.max(elapsedSec, Math.floor(accumulatedMsRef.current / 1000));
     const distanceMeters = calculateRouteDistanceMeters(route);
-    if (elapsedSec > 0 || distanceMeters > 0) {
+    if (finalElapsed > 0 || distanceMeters > 0) {
       saveGpsSession({
         activityType,
         startedAt: startedAt ?? new Date().toISOString(),
-        durationSec: Math.max(1, elapsedSec),
+        durationSec: Math.max(1, finalElapsed),
         distanceMeters,
         route,
       });
@@ -168,12 +185,15 @@ export default function TrackScreen() {
     setStatus('idle');
     setRoute([]);
     setElapsedSec(0);
+    accumulatedMsRef.current = 0;
     setStartedAt(null);
   };
 
   const handleSimulatePoint = () => {
     if (status === 'idle') {
       setStartedAt(new Date().toISOString());
+      accumulatedMsRef.current = 0;
+      segmentStartMsRef.current = Date.now();
       setStatus('tracking');
     }
     setRoute((prev) => {
@@ -191,15 +211,24 @@ export default function TrackScreen() {
       };
       return [...prev, next];
     });
-    setElapsedSec((prev) => prev + 18);
+    accumulatedMsRef.current += 18000;
+    const runningMs = segmentStartMsRef.current
+      ? Math.max(0, Date.now() - segmentStartMsRef.current)
+      : 0;
+    setElapsedSec(Math.floor((accumulatedMsRef.current + runningMs) / 1000));
   };
 
-  const distanceMeters = calculateRouteDistanceMeters(route);
+  const distanceMeters = useMemo(() => calculateRouteDistanceMeters(route), [route]);
   const km = distanceMeters / 1000;
   const distDisplay =
     units === 'imperial' ? kmToMiles(km).toFixed(2) : km.toFixed(2);
   const distUnit = units === 'imperial' ? t('common.mi') : t('common.km');
-  const paceSec = calculatePaceSecPerKm(distanceMeters, elapsedSec);
+  const paceSecPerKm = calculatePaceSecPerKm(distanceMeters, elapsedSec);
+  const paceDisplaySec =
+    units === 'imperial' && paceSecPerKm > 0
+      ? Math.round(paceSecPerKm * 1.60934)
+      : paceSecPerKm;
+  const paceUnit = units === 'imperial' ? '/mi' : '/km';
   const calories = estimateGpsCalories(
     activityType,
     elapsedSec,
@@ -214,20 +243,21 @@ export default function TrackScreen() {
 
   return (
     <AmbientBackdrop orbKey="track">
+      <ScreenHeader eyebrow={t('track.eyebrow')} title={t('track.title')} />
       <SlideScene>
         <ScrollView
           style={styles.flex}
           nestedScrollEnabled
-          overScrollMode="always"
+          overScrollMode="never"
+          bounces={false}
           keyboardShouldPersistTaps="handled"
           scrollEventThrottle={16}
           contentContainerStyle={[
             styles.scroll,
-            { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 124 },
+            { paddingTop: 14, paddingBottom: insets.bottom + 124 },
           ]}
           showsVerticalScrollIndicator={false}
         >
-        <ScreenHeader eyebrow={t('track.eyebrow')} title={t('track.title')} />
 
         {/* Activity Mode Selector */}
         <View style={styles.modeRow}>
@@ -304,10 +334,10 @@ export default function TrackScreen() {
             </View>
             <View style={styles.hudCell}>
               <Text style={[styles.hudVal, { color: theme.textPrimary }]}>
-                {formatPace(paceSec)}
+                {formatPace(paceDisplaySec)}
               </Text>
               <Text style={[styles.hudLbl, { color: theme.textMuted }]}>
-                {t('track.pace')} (/km)
+                {t('track.pace')} ({paceUnit})
               </Text>
             </View>
             <View style={styles.hudCell}>
@@ -327,8 +357,8 @@ export default function TrackScreen() {
                 onPress={handleStart}
                 style={[styles.mainActionBtn, { backgroundColor: theme.sky }]}
               >
-                <Play size={16} color="#09090B" fill="#09090B" />
-                <Text style={styles.mainActionText}>{t('common.start')}</Text>
+                <Play size={16} color={isDark ? '#09090B' : '#FFFFFF'} fill={isDark ? '#09090B' : '#FFFFFF'} />
+                <Text style={[styles.mainActionText, { color: isDark ? '#09090B' : '#FFFFFF' }]}>{t('common.start')}</Text>
               </Pressable>
             ) : status === 'tracking' ? (
               <>
@@ -348,8 +378,8 @@ export default function TrackScreen() {
                   onPress={handleFinish}
                   style={[styles.mainActionBtn, { backgroundColor: theme.emerald }]}
                 >
-                  <Square size={14} color="#09090B" fill="#09090B" />
-                  <Text style={styles.mainActionText}>{t('common.finish')}</Text>
+                  <Square size={14} color={isDark ? '#09090B' : '#FFFFFF'} fill={isDark ? '#09090B' : '#FFFFFF'} />
+                  <Text style={[styles.mainActionText, { color: isDark ? '#09090B' : '#FFFFFF' }]}>{t('common.finish')}</Text>
                 </Pressable>
               </>
             ) : (
@@ -358,8 +388,8 @@ export default function TrackScreen() {
                   onPress={handleStart}
                   style={[styles.mainActionBtn, { backgroundColor: theme.sky }]}
                 >
-                  <Play size={16} color="#09090B" fill="#09090B" />
-                  <Text style={styles.mainActionText}>{t('common.resume')}</Text>
+                  <Play size={16} color={isDark ? '#09090B' : '#FFFFFF'} fill={isDark ? '#09090B' : '#FFFFFF'} />
+                  <Text style={[styles.mainActionText, { color: isDark ? '#09090B' : '#FFFFFF' }]}>{t('common.resume')}</Text>
                 </Pressable>
                 <Pressable
                   onPress={handleFinish}

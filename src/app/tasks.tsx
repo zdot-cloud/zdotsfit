@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -122,9 +123,18 @@ export default function TaskManagerScreen() {
 
   return (
     <AmbientBackdrop orbKey="home">
-      <View style={[styles.root, { paddingTop: insets.top + 12 }]}>
-        {/* Header */}
-        <View style={styles.topBar}>
+      <View style={styles.root}>
+        {/* Pinned Header */}
+        <View
+          style={[
+            styles.topBar,
+            {
+              paddingTop: insets.top + 12,
+              backgroundColor: theme.bg,
+              borderBottomColor: theme.border,
+            },
+          ]}
+        >
           <View>
             <Text style={[styles.eyebrow, { color: theme.textMuted }]}>
               {t('tasks.eyebrow')}
@@ -156,12 +166,13 @@ export default function TaskManagerScreen() {
         <ScrollView
           style={styles.flex}
           nestedScrollEnabled
-          overScrollMode="always"
+          overScrollMode="never"
+          bounces={false}
           keyboardShouldPersistTaps="handled"
           scrollEventThrottle={16}
           contentContainerStyle={[
             styles.scroll,
-            { paddingBottom: insets.bottom + 40 },
+            { paddingTop: 14, paddingBottom: insets.bottom + 40 },
           ]}
           showsVerticalScrollIndicator={false}
         >
@@ -329,7 +340,10 @@ export default function TaskManagerScreen() {
           transparent
           onRequestClose={() => setModalOpen(false)}
         >
-          <View style={styles.modalBackdrop}>
+          <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            style={styles.modalBackdrop}
+          >
             <View
               style={[
                 styles.modalSheet,
@@ -337,6 +351,7 @@ export default function TaskManagerScreen() {
                   backgroundColor: theme.bgSubtle,
                   borderColor: theme.borderStrong,
                   paddingBottom: insets.bottom + 20,
+                  maxHeight: '86%',
                 },
               ]}
             >
@@ -348,6 +363,10 @@ export default function TaskManagerScreen() {
                   <X size={20} color={theme.textSecondary} />
                 </Pressable>
               </View>
+              <ScrollView
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+              >
 
               <TextInput
                 value={title}
@@ -477,8 +496,9 @@ export default function TaskManagerScreen() {
               >
                 <Text style={styles.saveBtnText}>{t('common.save')}</Text>
               </Pressable>
+              </ScrollView>
             </View>
-          </View>
+          </KeyboardAvoidingView>
         </Modal>
       </View>
     </AmbientBackdrop>
@@ -493,7 +513,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 18,
-    marginBottom: 16,
+    paddingBottom: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    zIndex: 20,
   },
   eyebrow: {
     fontSize: 10.5,

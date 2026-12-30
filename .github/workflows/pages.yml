@@ -26,6 +26,19 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Attach latest cloud-built APK from GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(node -p "require('./app.json').expo.version")
+          mkdir -p landing/downloads
+          if gh release download "v${VERSION}" --pattern "*.apk" --dir /tmp/zdf-apk --clobber 2>/dev/null; then
+            rm -f landing/downloads/*.apk
+            cp /tmp/zdf-apk/*.apk landing/downloads/
+          else
+            echo "Release v${VERSION} not ready yet; keeping existing downloads"
+          fi
+          ls -lh landing/downloads || true
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload landing page artifact

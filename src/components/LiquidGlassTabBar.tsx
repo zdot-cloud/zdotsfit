@@ -102,6 +102,7 @@ export function LiquidGlassTabBar({ state, navigation }: LiquidGlassTabBarProps)
   const lastPreviewIdx = useSharedValue(state.index);
 
   const lastRouteIndexRef = useRef(state.index);
+  const measuredWidthRef = useRef(0);
 
   const navigateToIndex = useCallback(
     (index: number) => {
@@ -141,6 +142,8 @@ export function LiquidGlassTabBar({ state, navigation }: LiquidGlassTabBarProps)
   const handleLayout = useCallback(
     (e: LayoutChangeEvent) => {
       const width = e.nativeEvent.layout.width;
+      if (Math.abs(width - measuredWidthRef.current) < 1) return;
+      measuredWidthRef.current = width;
       const iw = (width - PADDING_X * 2) / tabCount;
       navWidth.value = width;
       itemWidth.value = iw;

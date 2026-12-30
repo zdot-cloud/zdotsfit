@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Settings } from 'lucide-react-native';
 import { useTheme } from '@/theme/ThemeContext';
@@ -10,26 +11,36 @@ interface ScreenHeaderProps {
   title: string;
   rightSlot?: React.ReactNode;
   showSettings?: boolean;
+  /** Keep true so the header stays pinned above ScrollView and never moves on scroll */
+  pinned?: boolean;
 }
 
-export function ScreenHeader({
+export const ScreenHeader = memo(function ScreenHeader({
   eyebrow,
   title,
   rightSlot,
   showSettings = true,
+  pinned = true,
 }: ScreenHeaderProps) {
   const { theme } = useTheme();
+  const insets = useSafeAreaInsets();
 
   return (
-    <View style={styles.container}>
+    <View
+      style={[
+        pinned ? styles.pinnedContainer : styles.inlineContainer,
+        pinned && {
+          paddingTop: insets.top + 10,
+          backgroundColor: theme.bg,
+          borderBottomColor: theme.border,
+        },
+      ]}
+    >
       <View style={styles.titleBlock}>
-        <Text style={[styles.eyebrow, { color: theme.textMuted }]}>
+        <Text numberOfLines={1} style={[styles.eyebrow, { color: theme.textMuted }]}>
           {eyebrow}
         </Text>
-        <Text
-          numberOfLines={1}
-          style={[styles.title, { color: theme.textPrimary }]}
-        >
+        <Text numberOfLines={1} style={[styles.title, { color: theme.textPrimary }]}>
           {title}
         </Text>
       </View>
@@ -39,12 +50,14 @@ export function ScreenHeader({
           <Pressable
             onPress={() => router.push('/settings')}
             accessibilityLabel="Settings"
+            hitSlop={6}
             style={({ pressed }) => [
               styles.iconButton,
               {
                 backgroundColor: theme.surface,
                 borderColor: theme.border,
-                opacity: pressed ? 0.75 : 1,
+                opacity: pressed ? 0.72 : 1,
+                transform: [{ scale: pressed ? 0.94 : 1 }],
               },
             ]}
           >
@@ -54,30 +67,40 @@ export function ScreenHeader({
       </View>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
-  container: {
+  pinnedContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 20,
+    paddingHorizontal: 18,
+    paddingBottom: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 12,
+    zIndex: 20,
+  },
+  inlineContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 18,
     gap: 12,
   },
   titleBlock: {
     flex: 1,
   },
   eyebrow: {
-    fontSize: 10.5,
+    fontSize: 10,
     fontWeight: '600',
-    letterSpacing: 2,
+    letterSpacing: 1.8,
     textTransform: 'uppercase',
   },
   title: {
-    fontSize: 28,
-    fontWeight: '600',
+    fontSize: 25,
+    fontWeight: '700',
     letterSpacing: -0.6,
-    marginTop: 2,
+    marginTop: 1,
   },
   actions: {
     flexDirection: 'row',
@@ -85,8 +108,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   iconButton: {
-    width: 40,
-    height: 40,
+    width: 38,
+    height: 38,
     borderRadius: RADIUS.pill,
     borderWidth: 1,
     alignItems: 'center',

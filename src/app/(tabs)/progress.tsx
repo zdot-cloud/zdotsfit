@@ -24,11 +24,13 @@ import { RADIUS } from '@/theme/tokens';
 import {
   calculateBmi,
   getBmiCategory,
+  getDateKey,
   getPastDateKeys,
   kgToLb,
 } from '@/utils/fitnessMath';
 
-const SHORT_DAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+const SHORT_DAYS_EN = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+const SHORT_DAYS_BN = ['রবি', 'সোম', 'মঙ্গল', 'বুধ', 'বৃহঃ', 'শুক্র', 'শনি'];
 
 export default function ProgressScreen() {
   const { theme } = useTheme();
@@ -61,18 +63,20 @@ export default function ProgressScreen() {
           ? theme.amber
           : theme.rose;
 
-  const weekKeys = useMemo(() => getPastDateKeys(7), []);
+  const todayKey = getDateKey();
+  const weekKeys = useMemo(() => getPastDateKeys(7), [todayKey]);
+  const dayLabels = language === 'bn' ? SHORT_DAYS_BN : SHORT_DAYS_EN;
 
   const weeklySteps = useMemo(
     () =>
       weekKeys.map((key) => {
         const d = new Date(`${key}T00:00:00`);
         return {
-          label: SHORT_DAYS[d.getDay()] ?? key.slice(8),
+          label: dayLabels[d.getDay()] ?? key.slice(8),
           value: dailySummaries[key]?.steps ?? 0,
         };
       }),
-    [weekKeys, dailySummaries]
+    [weekKeys, dailySummaries, dayLabels]
   );
 
   const weeklyBurn = useMemo(
@@ -80,11 +84,11 @@ export default function ProgressScreen() {
       weekKeys.map((key) => {
         const d = new Date(`${key}T00:00:00`);
         return {
-          label: SHORT_DAYS[d.getDay()] ?? key.slice(8),
+          label: dayLabels[d.getDay()] ?? key.slice(8),
           value: dailySummaries[key]?.caloriesBurned ?? 0,
         };
       }),
-    [weekKeys, dailySummaries]
+    [weekKeys, dailySummaries, dayLabels]
   );
 
   const weightTrend = useMemo(() => {
@@ -118,20 +122,21 @@ export default function ProgressScreen() {
 
   return (
     <AmbientBackdrop orbKey="stats">
+      <ScreenHeader eyebrow={t('stats.eyebrow')} title={t('stats.title')} />
       <SlideScene>
         <ScrollView
           style={styles.flex}
           nestedScrollEnabled
-          overScrollMode="always"
+          overScrollMode="never"
+          bounces={false}
           keyboardShouldPersistTaps="handled"
           scrollEventThrottle={16}
           contentContainerStyle={[
             styles.scroll,
-            { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 124 },
+            { paddingTop: 14, paddingBottom: insets.bottom + 124 },
           ]}
           showsVerticalScrollIndicator={false}
         >
-        <ScreenHeader eyebrow={t('stats.eyebrow')} title={t('stats.title')} />
 
         {/* Body & BMI Hero Card */}
         <GlassCard elevated style={styles.sectionGap}>

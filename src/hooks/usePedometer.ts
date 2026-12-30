@@ -6,6 +6,7 @@ import { useFitnessStore } from '@/store/useFitnessStore';
 export function usePedometerSync() {
   const [isAvailable, setIsAvailable] = useState(false);
   const setTodaySteps = useFitnessStore((s) => s.setTodaySteps);
+  const addTodaySteps = useFitnessStore((s) => s.addTodaySteps);
 
   useEffect(() => {
     if (Platform.OS === 'web') {
@@ -26,23 +27,26 @@ export function usePedometerSync() {
         const perm = await Pedometer.requestPermissionsAsync();
         if (!active || !perm.granted) return;
 
-        const now = new Date();
-        const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-        let baseSteps = 0;
-
+        // Sync historical daily count on iOS (Android may throw; handled cleanly below)
         try {
+          const now = new Date();
+          const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
           const past = await Pedometer.getStepCountAsync(startOfDay, now);
-          if (active && past?.steps) {
-            baseSteps = past.steps;
-            setTodaySteps(baseSteps);
+          if (active && past?.steps > 0) {
+            setTodaySteps(past.steps);
           }
         } catch {
-          // Android may not support getStepCountAsync; watchStepCount still works
+          // Android doesn't always support getStepCountAsync; delta watch still tracks live steps
         }
 
+        // Track incremental deltas so Android live steps always add cleanly without overwriting local/manual steps
+        let lastReading = 0;
         subscription = Pedometer.watchStepCount((result) => {
-          if (active) {
-            setTodaySteps(baseSteps + result.steps);
+          if (!active) return;
+          const delta = Math.max(0, result.steps - lastReading);
+          lastReading = result.steps;
+          if (delta > 0) {
+            addTodaySteps(delta);
           }
         });
       } catch {
@@ -56,7 +60,7 @@ export function usePedometerSync() {
       active = false;
       subscription?.remove();
     };
-  }, [setTodaySteps]);
+  }, [setTodaySteps, addTodaySteps]);
 
   return { isPedometerAvailable: isAvailable };
 }

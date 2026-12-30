@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { memo, useEffect, useMemo, useState } from 'react';
 import {
+  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -31,8 +32,155 @@ import { useTheme } from '@/theme/ThemeContext';
 import { RADIUS } from '@/theme/tokens';
 import { calculateWorkoutVolume, formatDuration } from '@/utils/fitnessMath';
 
-export default function ActiveWorkoutScreen() {
+/** Isolated live elapsed timer so exercise TextInputs never re-render every second */
+const ElapsedClock = memo(function ElapsedClock({
+  startedAt,
+  totalSets,
+  totalVolumeKg,
+}: {
+  startedAt: string;
+  totalSets: number;
+  totalVolumeKg: number;
+}) {
   const { theme } = useTheme();
+  const { t } = useTranslation();
+  const [elapsedSec, setElapsedSec] = useState(() =>
+    Math.max(0, Math.floor((Date.now() - new Date(startedAt).getTime()) / 1000))
+  );
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      setElapsedSec(Math.max(0, Math.floor((Date.now() - new Date(startedAt).getTime()) / 1000)));
+    }, 1000);
+    return () => clearInterval(id);
+  }, [startedAt]);
+
+  return (
+    <Text style={[styles.timerSub, { color: theme.emerald }]}>
+      {formatDuration(elapsedSec)} · {totalSets} {t('common.sets')} · {totalVolumeKg} {t('common.kg')}
+    </Text>
+  );
+});
+
+/** Isolated live rest timer banner */
+const RestTimerBanner = memo(function RestTimerBanner({
+  restEndsAt,
+  onClear,
+}: {
+  restEndsAt: number;
+  onClear: () => void;
+}) {
+  const { theme } = useTheme();
+  const { t } = useTranslation();
+  const [remaining, setRemaining] = useState(() =>
+    Math.max(0, Math.ceil((restEndsAt - Date.now()) / 1000))
+  );
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      const next = Math.max(0, Math.ceil((restEndsAt - Date.now()) / 1000));
+      setRemaining(next);
+      if (next === 0) {
+        if (Platform.OS !== 'web') {
+          void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        }
+        onClear();
+      }
+    }, 500);
+    return () => clearInterval(id);
+  }, [restEndsAt, onClear]);
+
+  if (remaining <= 0) return null;
+
+  return (
+    <View
+      style={[
+        styles.restBanner,
+        { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
+      ]}
+    >
+      <View style={styles.restLeft}>
+        <Timer size={16} color={theme.accent} />
+        <Text style={[styles.restLabel, { color: theme.textPrimary }]}>
+          {t('train.restTimer')}
+        </Text>
+      </View>
+      <View style={styles.restRight}>
+        <Text style={[styles.restClock, { color: theme.accent }]}>
+          {formatDuration(remaining)}
+        </Text>
+        <Pressable
+          onPress={onClear}
+          style={[styles.skipPill, { backgroundColor: theme.surface }]}
+        >
+          <Text style={[styles.skipText, { color: theme.textSecondary }]}>
+            {t('train.skipRest')}
+          </Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+});
+
+/** Smooth decimal-friendly input that never snaps back mid-typing */
+const NumericSetInput = memo(function NumericSetInput({
+  value,
+  allowDecimal,
+  onCommit,
+}: {
+  value: number;
+  allowDecimal?: boolean;
+  onCommit: (num: number) => void;
+}) {
+  const { theme } = useTheme();
+  const [text, setText] = useState(String(value));
+  const [focused, setFocused] = useState(false);
+
+  useEffect(() => {
+    if (!focused) {
+      setText(String(value));
+    }
+  }, [value, focused]);
+
+  return (
+    <TextInput
+      value={text}
+      onFocus={() => setFocused(true)}
+      onBlur={() => {
+        setFocused(false);
+        const parsed = allowDecimal ? Number(text) : Math.round(Number(text));
+        const safe = Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+        setText(String(safe));
+        onCommit(safe);
+      }}
+      onChangeText={(val) => {
+        const cleaned = allowDecimal
+          ? val.replace(/[^0-9.]/g, '')
+          : val.replace(/[^0-9]/g, '');
+        setText(cleaned);
+        if (cleaned !== '' && cleaned !== '.') {
+          const parsed = allowDecimal ? Number(cleaned) : Math.round(Number(cleaned));
+          if (Number.isFinite(parsed) && parsed >= 0) {
+            onCommit(parsed);
+          }
+        }
+      }}
+      keyboardType={allowDecimal ? 'decimal-pad' : 'numeric'}
+      selectTextOnFocus
+      style={[
+        styles.numInput,
+        {
+          color: theme.textPrimary,
+          backgroundColor: theme.surface,
+          borderColor: focused ? theme.accent : theme.border,
+        },
+      ]}
+    />
+  );
+});
+
+export default function ActiveWorkoutScreen() {
+  const { theme, isDark } = useTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const language = useSettingsStore((s) => s.language);
@@ -47,32 +195,8 @@ export default function ActiveWorkoutScreen() {
   const discardActiveWorkout = useFitnessStore((s) => s.discardActiveWorkout);
   const finishActiveWorkout = useFitnessStore((s) => s.finishActiveWorkout);
 
-  const [nowMs, setNowMs] = useState(Date.now());
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerQuery, setPickerQuery] = useState('');
-
-  useEffect(() => {
-    const timer = setInterval(() => setNowMs(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-
-  const elapsedSec = activeWorkout
-    ? Math.max(0, Math.floor((nowMs - new Date(activeWorkout.startedAt).getTime()) / 1000))
-    : 0;
-
-  const restRemainingSec =
-    activeWorkout?.restEndsAt != null
-      ? Math.max(0, Math.ceil((activeWorkout.restEndsAt - nowMs) / 1000))
-      : 0;
-
-  useEffect(() => {
-    if (activeWorkout?.restEndsAt && restRemainingSec === 0) {
-      if (Platform.OS !== 'web') {
-        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      }
-      clearRestTimer();
-    }
-  }, [activeWorkout?.restEndsAt, restRemainingSec, clearRestTimer]);
 
   const stats = useMemo(
     () =>
@@ -94,8 +218,16 @@ export default function ActiveWorkoutScreen() {
     return (
       <AmbientBackdrop orbKey="train">
         <View style={styles.emptyWrap}>
-          <Pressable onPress={() => router.back()}>
-            <Text style={{ color: theme.textPrimary }}>Back</Text>
+          <Pressable
+            onPress={() => router.back()}
+            style={[
+              styles.addExBtn,
+              { paddingHorizontal: 24, backgroundColor: theme.surfaceElevated, borderColor: theme.borderStrong },
+            ]}
+          >
+            <Text style={{ color: theme.textPrimary, fontWeight: '600' }}>
+              {t('common.done')}
+            </Text>
           </Pressable>
         </View>
       </AmbientBackdrop>
@@ -124,9 +256,18 @@ export default function ActiveWorkoutScreen() {
 
   return (
     <AmbientBackdrop orbKey="train">
-      <View style={[styles.container, { paddingTop: insets.top + 10 }]}>
-        {/* Top Modal Bar */}
-        <View style={styles.topBar}>
+      <View style={styles.container}>
+        {/* Pinned Top Modal Bar */}
+        <View
+          style={[
+            styles.topBar,
+            {
+              paddingTop: insets.top + 10,
+              backgroundColor: theme.bg,
+              borderBottomColor: theme.border,
+            },
+          ]}
+        >
           <Pressable
             onPress={() => router.back()}
             style={[
@@ -141,196 +282,167 @@ export default function ActiveWorkoutScreen() {
             <Text numberOfLines={1} style={[styles.sessionTitle, { color: theme.textPrimary }]}>
               {activeWorkout.title}
             </Text>
-            <Text style={[styles.timerSub, { color: theme.emerald }]}>
-              {formatDuration(elapsedSec)} · {stats.totalSets} {t('common.sets')} ·{' '}
-              {stats.totalVolumeKg} {t('common.kg')}
-            </Text>
+            <ElapsedClock
+              startedAt={activeWorkout.startedAt}
+              totalSets={stats.totalSets}
+              totalVolumeKg={stats.totalVolumeKg}
+            />
           </View>
 
           <Pressable
             onPress={handleFinish}
             style={[styles.finishPill, { backgroundColor: theme.emerald }]}
           >
-            <Text style={styles.finishPillText}>{t('common.finish')}</Text>
+            <Text
+              style={[
+                styles.finishPillText,
+                { color: isDark ? '#09090B' : '#FFFFFF' },
+              ]}
+            >
+              {t('common.finish')}
+            </Text>
           </Pressable>
         </View>
 
-        {/* Live Automatic Rest Timer Floating Banner */}
-        {restRemainingSec > 0 ? (
-          <View
-            style={[
-              styles.restBanner,
-              { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
-            ]}
-          >
-            <View style={styles.restLeft}>
-              <Timer size={16} color={theme.accent} />
-              <Text style={[styles.restLabel, { color: theme.textPrimary }]}>
-                {t('train.restTimer')}
-              </Text>
-            </View>
-            <View style={styles.restRight}>
-              <Text style={[styles.restClock, { color: theme.accent }]}>
-                {formatDuration(restRemainingSec)}
-              </Text>
-              <Pressable
-                onPress={clearRestTimer}
-                style={[styles.skipPill, { backgroundColor: theme.surface }]}
-              >
-                <Text style={[styles.skipText, { color: theme.textSecondary }]}>
-                  {t('train.skipRest')}
-                </Text>
-              </Pressable>
-            </View>
-          </View>
+        {/* Isolated Live Rest Timer Banner */}
+        {activeWorkout.restEndsAt != null ? (
+          <RestTimerBanner
+            restEndsAt={activeWorkout.restEndsAt}
+            onClear={clearRestTimer}
+          />
         ) : null}
 
         {/* Exercise Cards */}
-        <ScrollView
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.flex}
-          nestedScrollEnabled
-          overScrollMode="always"
-          keyboardShouldPersistTaps="handled"
-          scrollEventThrottle={16}
-          contentContainerStyle={[
-            styles.scroll,
-            { paddingBottom: insets.bottom + 40 },
-          ]}
-          showsVerticalScrollIndicator={false}
         >
-          {activeWorkout.exercises.map((ex) => {
-            const label = language === 'bn' ? ex.nameBn : ex.nameEn;
-            return (
-              <GlassCard key={ex.id} elevated style={styles.exCard}>
-                <View style={styles.exHeader}>
-                  <View style={styles.exTitleWrap}>
-                    <Text style={[styles.exName, { color: theme.textPrimary }]}>{label}</Text>
-                    <Text style={[styles.exMuscle, { color: theme.textMuted }]}>
-                      {t(`train.muscles.${ex.muscleGroup}`)}
-                    </Text>
-                  </View>
-                  <Pressable onPress={() => removeExerciseFromActive(ex.id)}>
-                    <Trash2 size={16} color={theme.textMuted} />
-                  </Pressable>
-                </View>
-
-                <View style={styles.setHeaderRow}>
-                  <Text style={[styles.colSet, { color: theme.textMuted }]}>#</Text>
-                  <Text style={[styles.colInput, { color: theme.textMuted }]}>
-                    {t('common.kg')}
-                  </Text>
-                  <Text style={[styles.colInput, { color: theme.textMuted }]}>
-                    {t('common.reps')}
-                  </Text>
-                  <Text style={[styles.colDone, { color: theme.textMuted }]}>✓</Text>
-                </View>
-
-                {ex.sets.map((s, idx) => (
-                  <View
-                    key={s.id}
-                    style={[
-                      styles.setRow,
-                      s.completed && { backgroundColor: theme.emeraldSoft },
-                    ]}
-                  >
-                    <View style={styles.colSetWrap}>
-                      <Text style={[styles.setNum, { color: theme.textSecondary }]}>
-                        {idx + 1}
+          <ScrollView
+            style={styles.flex}
+            nestedScrollEnabled
+            overScrollMode="never"
+            bounces={false}
+            keyboardShouldPersistTaps="handled"
+            scrollEventThrottle={16}
+            contentContainerStyle={[
+              styles.scroll,
+              { paddingTop: 14, paddingBottom: insets.bottom + 40 },
+            ]}
+            showsVerticalScrollIndicator={false}
+          >
+            {activeWorkout.exercises.map((ex) => {
+              const label = language === 'bn' ? ex.nameBn : ex.nameEn;
+              return (
+                <GlassCard key={ex.id} elevated style={styles.exCard}>
+                  <View style={styles.exHeader}>
+                    <View style={styles.exTitleWrap}>
+                      <Text style={[styles.exName, { color: theme.textPrimary }]}>{label}</Text>
+                      <Text style={[styles.exMuscle, { color: theme.textMuted }]}>
+                        {t(`train.muscles.${ex.muscleGroup}`)}
                       </Text>
-                      {s.isPR ? (
-                        <Award size={12} color={theme.amber} />
-                      ) : null}
                     </View>
-
-                    <TextInput
-                      value={String(s.weightKg)}
-                      onChangeText={(val) =>
-                        updateSetValue(ex.id, s.id, {
-                          weightKg: Math.max(0, Number(val) || 0),
-                        })
-                      }
-                      keyboardType="decimal-pad"
-                      style={[
-                        styles.numInput,
-                        {
-                          color: theme.textPrimary,
-                          backgroundColor: theme.surface,
-                          borderColor: theme.border,
-                        },
-                      ]}
-                    />
-
-                    <TextInput
-                      value={String(s.reps)}
-                      onChangeText={(val) =>
-                        updateSetValue(ex.id, s.id, {
-                          reps: Math.max(0, Math.round(Number(val) || 0)),
-                        })
-                      }
-                      keyboardType="numeric"
-                      style={[
-                        styles.numInput,
-                        {
-                          color: theme.textPrimary,
-                          backgroundColor: theme.surface,
-                          borderColor: theme.border,
-                        },
-                      ]}
-                    />
-
-                    <Pressable
-                      onPress={() => handleToggleSet(ex.id, s.id)}
-                      style={[
-                        styles.checkBtn,
-                        {
-                          backgroundColor: s.completed ? theme.emerald : theme.surface,
-                          borderColor: s.completed ? theme.emerald : theme.border,
-                        },
-                      ]}
-                    >
-                      <Check
-                        size={15}
-                        color={s.completed ? '#09090B' : theme.textMuted}
-                        strokeWidth={2.5}
-                      />
+                    <Pressable hitSlop={8} onPress={() => removeExerciseFromActive(ex.id)}>
+                      <Trash2 size={16} color={theme.textMuted} />
                     </Pressable>
                   </View>
-                ))}
 
-                <Pressable
-                  onPress={() => addSetToExercise(ex.id)}
-                  style={[
-                    styles.addSetBtn,
-                    { backgroundColor: theme.surface, borderColor: theme.border },
-                  ]}
-                >
-                  <Text style={[styles.addSetText, { color: theme.textSecondary }]}>
-                    {t('train.addSet')}
-                  </Text>
-                </Pressable>
-              </GlassCard>
-            );
-          })}
+                  <View style={styles.setHeaderRow}>
+                    <Text style={[styles.colSet, { color: theme.textMuted }]}>#</Text>
+                    <Text style={[styles.colInput, { color: theme.textMuted }]}>
+                      {t('common.kg')}
+                    </Text>
+                    <Text style={[styles.colInput, { color: theme.textMuted }]}>
+                      {t('common.reps')}
+                    </Text>
+                    <Text style={[styles.colDone, { color: theme.textMuted }]}>✓</Text>
+                  </View>
 
-          <Pressable
-            onPress={() => setPickerOpen(true)}
-            style={[
-              styles.addExBtn,
-              { backgroundColor: theme.surfaceElevated, borderColor: theme.borderStrong },
-            ]}
-          >
-            <Plus size={16} color={theme.accent} />
-            <Text style={[styles.addExText, { color: theme.textPrimary }]}>
-              {t('train.addExercise')}
-            </Text>
-          </Pressable>
+                  {ex.sets.map((s, idx) => (
+                    <View
+                      key={s.id}
+                      style={[
+                        styles.setRow,
+                        s.completed && { backgroundColor: theme.emeraldSoft },
+                      ]}
+                    >
+                      <View style={styles.colSetWrap}>
+                        <Text style={[styles.setNum, { color: theme.textSecondary }]}>
+                          {idx + 1}
+                        </Text>
+                        {s.isPR ? (
+                          <Award size={12} color={theme.amber} />
+                        ) : null}
+                      </View>
 
-          <Pressable onPress={handleDiscard} style={styles.discardBtn}>
-            <Text style={[styles.discardText, { color: theme.rose }]}>
-              {t('train.discardWorkout')}
-            </Text>
-          </Pressable>
-        </ScrollView>
+                      <NumericSetInput
+                        value={s.weightKg}
+                        allowDecimal
+                        onCommit={(weightKg) =>
+                          updateSetValue(ex.id, s.id, { weightKg })
+                        }
+                      />
+
+                      <NumericSetInput
+                        value={s.reps}
+                        onCommit={(reps) =>
+                          updateSetValue(ex.id, s.id, { reps })
+                        }
+                      />
+
+                      <Pressable
+                        onPress={() => handleToggleSet(ex.id, s.id)}
+                        style={[
+                          styles.checkBtn,
+                          {
+                            backgroundColor: s.completed ? theme.emerald : theme.surface,
+                            borderColor: s.completed ? theme.emerald : theme.border,
+                          },
+                        ]}
+                      >
+                        <Check
+                          size={15}
+                          color={s.completed ? (isDark ? '#09090B' : '#FFFFFF') : theme.textMuted}
+                          strokeWidth={2.5}
+                        />
+                      </Pressable>
+                    </View>
+                  ))}
+
+                  <Pressable
+                    onPress={() => addSetToExercise(ex.id)}
+                    style={[
+                      styles.addSetBtn,
+                      { backgroundColor: theme.surface, borderColor: theme.border },
+                    ]}
+                  >
+                    <Text style={[styles.addSetText, { color: theme.textSecondary }]}>
+                      {t('train.addSet')}
+                    </Text>
+                  </Pressable>
+                </GlassCard>
+              );
+            })}
+
+            <Pressable
+              onPress={() => setPickerOpen(true)}
+              style={[
+                styles.addExBtn,
+                { backgroundColor: theme.surfaceElevated, borderColor: theme.borderStrong },
+              ]}
+            >
+              <Plus size={16} color={theme.accent} />
+              <Text style={[styles.addExText, { color: theme.textPrimary }]}>
+                {t('train.addExercise')}
+              </Text>
+            </Pressable>
+
+            <Pressable onPress={handleDiscard} style={styles.discardBtn}>
+              <Text style={[styles.discardText, { color: theme.rose }]}>
+                {t('train.discardWorkout')}
+              </Text>
+            </Pressable>
+          </ScrollView>
+        </KeyboardAvoidingView>
 
         {/* Inline Exercise Picker Modal */}
         <Modal
@@ -339,7 +451,10 @@ export default function ActiveWorkoutScreen() {
           transparent
           onRequestClose={() => setPickerOpen(false)}
         >
-          <View style={styles.modalBackdrop}>
+          <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            style={styles.modalBackdrop}
+          >
             <View
               style={[
                 styles.modalSheet,
@@ -372,7 +487,10 @@ export default function ActiveWorkoutScreen() {
                   },
                 ]}
               />
-              <ScrollView showsVerticalScrollIndicator={false}>
+              <ScrollView
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+              >
                 {pickerResults.map((ex) => (
                   <Pressable
                     key={ex.id}
@@ -399,7 +517,7 @@ export default function ActiveWorkoutScreen() {
                 ))}
               </ScrollView>
             </View>
-          </View>
+          </KeyboardAvoidingView>
         </Modal>
       </View>
     </AmbientBackdrop>
@@ -415,8 +533,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    marginBottom: 12,
+    paddingBottom: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     gap: 10,
+    zIndex: 20,
   },
   roundBtn: {
     width: 38,
@@ -447,13 +567,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   finishPillText: {
-    color: '#09090B',
     fontSize: 12.5,
     fontWeight: '700',
   },
   restBanner: {
     marginHorizontal: 16,
-    marginBottom: 12,
+    marginTop: 10,
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: 16,

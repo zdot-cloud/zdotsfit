@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, {
   Circle,
@@ -15,7 +15,7 @@ interface BarDatum {
   value: number;
 }
 
-export function MinimalBarChart({
+export const MinimalBarChart = memo(function MinimalBarChart({
   data,
   accentColor,
   height = 128,
@@ -73,14 +73,14 @@ export function MinimalBarChart({
       </View>
     </View>
   );
-}
+});
 
 interface LineDatum {
   label: string;
   value: number;
 }
 
-export function MinimalLineChart({
+export const MinimalLineChart = memo(function MinimalLineChart({
   data,
   accentColor,
   height = 132,
@@ -96,16 +96,18 @@ export function MinimalLineChart({
 
   if (data.length === 0) return null;
 
-  const values = data.map((d) => d.value);
+  // Keep points and x-axis labels strictly aligned (at most 6 evenly recent entries)
+  const visible = data.slice(-6);
+  const values = visible.map((d) => d.value);
   const minVal = Math.min(...values) - 1;
   const maxVal = Math.max(...values) + 1;
   const range = Math.max(0.5, maxVal - minVal);
 
-  const points = data.map((d, idx) => {
+  const points = visible.map((d, idx) => {
     const x =
-      data.length === 1
+      visible.length === 1
         ? chartW / 2
-        : padX + (idx / (data.length - 1)) * (chartW - padX * 2);
+        : padX + (idx / (visible.length - 1)) * (chartW - padX * 2);
     const y = padY + (1 - (d.value - minVal) / range) * (height - padY * 2);
     return { x, y, ...d };
   });
@@ -151,16 +153,21 @@ export function MinimalLineChart({
           />
         ))}
       </Svg>
-      <View style={styles.labelRow}>
-        {data.slice(-6).map((d, i) => (
-          <Text key={i} style={[styles.axisLabel, { color: theme.textMuted }]}>
+      <View
+        style={[
+          styles.labelRow,
+          visible.length === 1 && styles.labelRowCenter,
+        ]}
+      >
+        {visible.map((d, i) => (
+          <Text key={`${d.label}_${i}`} style={[styles.axisLabel, { color: theme.textMuted }]}>
             {d.label}
           </Text>
         ))}
       </View>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   labelRow: {
@@ -168,6 +175,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginTop: 8,
     paddingHorizontal: 4,
+  },
+  labelRowCenter: {
+    justifyContent: 'center',
   },
   axisLabel: {
     fontSize: 10.5,

@@ -1,10 +1,10 @@
-import React from 'react';
+import React, { memo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { useTheme } from '@/theme/ThemeContext';
 
 interface ActivityRingsProps {
-  stepsProgress: number; // 0..1+
+  stepsProgress: number;
   caloriesProgress: number;
   activeMinProgress: number;
   centerValue: string;
@@ -12,7 +12,7 @@ interface ActivityRingsProps {
   size?: number;
 }
 
-export function ActivityRings({
+export const ActivityRings = memo(function ActivityRings({
   stepsProgress,
   caloriesProgress,
   activeMinProgress,
@@ -81,7 +81,7 @@ export function ActivityRings({
       </View>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   container: {

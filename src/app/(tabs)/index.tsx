@@ -60,14 +60,18 @@ export default function HomeScreen() {
   const units = useSettingsStore((s) => s.units);
 
   const today = getDateKey();
-  const daily = dailySummaries[today] ?? {
-    date: today,
-    steps: 0,
-    activeMinutes: 0,
-    caloriesBurned: 0,
-    waterMl: 0,
-    updatedAt: '',
-  };
+  const daily = useMemo(
+    () =>
+      dailySummaries[today] ?? {
+        date: today,
+        steps: 0,
+        activeMinutes: 0,
+        caloriesBurned: 0,
+        waterMl: 0,
+        updatedAt: '',
+      },
+    [dailySummaries, today]
+  );
 
   const todayConsumed = useMemo(
     () =>
@@ -77,13 +81,21 @@ export default function HomeScreen() {
     [foodLogs, today]
   );
 
+  const doneTasksCount = useMemo(
+    () => tasks.filter((item) => isTaskCompletedOnDate(item, today)).length,
+    [tasks, today]
+  );
+
   const stepGoal = profile?.dailyStepGoal ?? 10000;
   const calGoal = profile?.dailyCalorieGoal ?? 2200;
   const activeGoal = profile?.dailyActiveMinutesGoal ?? 45;
   const waterGoal = profile?.dailyWaterMlGoal ?? 2500;
   const burnGoal = Math.round(calGoal * 0.28);
 
-  const streak = getCurrentStreak();
+  const streak = useMemo(
+    () => getCurrentStreak(),
+    [dailySummaries, workouts, gpsSessions, getCurrentStreak]
+  );
   const waterPct = Math.min(100, Math.round((daily.waterMl / Math.max(1, waterGoal)) * 100));
   const calRemaining = Math.max(0, calGoal - todayConsumed);
 
@@ -127,58 +139,62 @@ export default function HomeScreen() {
   };
 
   const handleQuickWorkout = () => {
-    startWorkout('Quick Session', ['ex_pushup', 'ex_squat', 'ex_plank']);
+    startWorkout(t('home.startWorkout'), ['ex_pushup', 'ex_squat', 'ex_plank']);
     router.push('/workout/active-session');
   };
 
   return (
     <AmbientBackdrop orbKey="home">
+      <ScreenHeader
+        eyebrow={t('home.eyebrow')}
+        title={`${t('home.greeting')}, ${profile?.name?.split(' ')[0] || 'Athlete'}`}
+        rightSlot={
+          <View style={styles.headerPills}>
+            <Pressable
+              onPress={() => router.push('/tasks')}
+              accessibilityLabel={t('tasks.title')}
+              style={({ pressed }) => [
+                styles.streakPill,
+                {
+                  backgroundColor: theme.surface,
+                  borderColor: theme.border,
+                  opacity: pressed ? 0.72 : 1,
+                },
+              ]}
+            >
+              <CheckSquare size={14} color={theme.accent} />
+              <Text style={[styles.streakText, { color: theme.textPrimary }]}>
+                {doneTasksCount}/{tasks.length}
+              </Text>
+            </Pressable>
+            <View
+              style={[
+                styles.streakPill,
+                { backgroundColor: theme.surface, borderColor: theme.border },
+              ]}
+            >
+              <Flame size={13} color={theme.amber} />
+              <Text style={[styles.streakText, { color: theme.textPrimary }]}>
+                {streak}d
+              </Text>
+            </View>
+          </View>
+        }
+      />
       <SlideScene>
         <ScrollView
           style={styles.flex}
           nestedScrollEnabled
-          overScrollMode="always"
+          overScrollMode="never"
+          bounces={false}
           keyboardShouldPersistTaps="handled"
           scrollEventThrottle={16}
           contentContainerStyle={[
             styles.scroll,
-            { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 124 },
+            { paddingTop: 14, paddingBottom: insets.bottom + 124 },
           ]}
           showsVerticalScrollIndicator={false}
         >
-        <ScreenHeader
-          eyebrow={t('home.eyebrow')}
-          title={`${t('home.greeting')}, ${profile?.name?.split(' ')[0] || 'Athlete'}`}
-          rightSlot={
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Pressable
-                onPress={() => router.push('/tasks')}
-                accessibilityLabel={t('tasks.title')}
-                style={[
-                  styles.streakPill,
-                  { backgroundColor: theme.surface, borderColor: theme.border },
-                ]}
-              >
-                <CheckSquare size={14} color={theme.accent} />
-                <Text style={[styles.streakText, { color: theme.textPrimary }]}>
-                  {tasks.filter((item) => isTaskCompletedOnDate(item, today)).length}/
-                  {tasks.length}
-                </Text>
-              </Pressable>
-              <View
-                style={[
-                  styles.streakPill,
-                  { backgroundColor: theme.surface, borderColor: theme.border },
-                ]}
-              >
-                <Flame size={13} color={theme.amber} />
-                <Text style={[styles.streakText, { color: theme.textPrimary }]}>
-                  {streak}d
-                </Text>
-              </View>
-            </View>
-          }
-        />
 
         {/* Hero Activity Rings Glass Card */}
         <GlassCard elevated style={styles.cardGap}>
@@ -507,6 +523,11 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  headerPills: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
   scroll: {
     paddingHorizontal: 18,
   },

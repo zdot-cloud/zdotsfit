@@ -168,7 +168,7 @@ const styles = StyleSheet.create({
     marginBottom: 18,
   },
   errorBtn: {
-    backgroundColor: '#818CF8',
+    backgroundColor: '#496CFF',
     paddingHorizontal: 22,
     paddingVertical: 10,
     borderRadius: 9999,

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -42,6 +42,12 @@ export default function SettingsScreen() {
   const [calGoal, setCalGoal] = useState(String(profile?.dailyCalorieGoal ?? 2200));
   const [waterGoal, setWaterGoal] = useState(String(profile?.dailyWaterMlGoal ?? 2500));
 
+  useEffect(() => {
+    setStepGoal(String(profile?.dailyStepGoal ?? 10000));
+    setCalGoal(String(profile?.dailyCalorieGoal ?? 2200));
+    setWaterGoal(String(profile?.dailyWaterMlGoal ?? 2500));
+  }, [profile?.dailyStepGoal, profile?.dailyCalorieGoal, profile?.dailyWaterMlGoal]);
+
   const handleSaveGoals = () => {
     updateDailyGoals({
       dailyStepGoal: Math.max(1000, Number(stepGoal) || 10000),
@@ -66,32 +72,43 @@ export default function SettingsScreen() {
 
   return (
     <AmbientBackdrop orbKey="home">
+      <View
+        style={[
+          styles.pinnedTopBar,
+          {
+            paddingTop: insets.top + 12,
+            backgroundColor: theme.bg,
+            borderBottomColor: theme.border,
+          },
+        ]}
+      >
+        <Text style={[styles.title, { color: theme.textPrimary }]}>
+          {t('settings.title')}
+        </Text>
+        <Pressable
+          onPress={() => router.back()}
+          style={[
+            styles.closeBtn,
+            { backgroundColor: theme.surface, borderColor: theme.border },
+          ]}
+        >
+          <X size={18} color={theme.textSecondary} />
+        </Pressable>
+      </View>
+
       <ScrollView
         style={styles.flex}
         nestedScrollEnabled
-        overScrollMode="always"
+        overScrollMode="never"
+        bounces={false}
         keyboardShouldPersistTaps="handled"
         scrollEventThrottle={16}
         contentContainerStyle={[
           styles.scroll,
-          { paddingTop: insets.top + 14, paddingBottom: insets.bottom + 40 },
+          { paddingTop: 14, paddingBottom: insets.bottom + 40 },
         ]}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.topBar}>
-          <Text style={[styles.title, { color: theme.textPrimary }]}>
-            {t('settings.title')}
-          </Text>
-          <Pressable
-            onPress={() => router.back()}
-            style={[
-              styles.closeBtn,
-              { backgroundColor: theme.surface, borderColor: theme.border },
-            ]}
-          >
-            <X size={18} color={theme.textSecondary} />
-          </Pressable>
-        </View>
 
         {/* Appearance & Language */}
         <GlassCard style={styles.sectionGap}>
@@ -312,11 +329,14 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   scroll: { paddingHorizontal: 18 },
-  topBar: {
+  pinnedTopBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 18,
+    paddingHorizontal: 18,
+    paddingBottom: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    zIndex: 20,
   },
   title: {
     fontSize: 26,

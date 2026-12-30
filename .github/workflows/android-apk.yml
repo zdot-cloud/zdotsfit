@@ -1,0 +1,111 @@
+name: Build Android APK (Cloud) & Deploy to fit.zdots.net
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["main"]
+    paths:
+      - "app.json"
+      - "package.json"
+      - "package-lock.json"
+      - "src/**"
+      - "assets/**"
+      - ".github/workflows/android-apk.yml"
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "android-apk-build"
+  cancel-in-progress: true
+
+jobs:
+  build-apk:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Setup Java 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Setup Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Run typecheck and unit tests
+        run: |
+          npm run typecheck
+          npm test
+
+      - name: Prebuild Android native project
+        env:
+          CI: "1"
+        run: npx expo prebuild --platform android --clean
+
+      - name: Build Android Release APK (arm64-v8a)
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease \
+            -PreactNativeArchitectures=arm64-v8a \
+            -Pandroid.enableMinifyInReleaseBuilds=false \
+            --no-daemon --console=plain
+
+      - name: Package versioned APK
+        id: pkg
+        run: |
+          VERSION=$(node -p "require('./app.json').expo.version")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          mkdir -p landing/downloads
+          rm -f landing/downloads/*.apk
+          APK_NAME="ZdotsFit-v${VERSION}.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "landing/downloads/${APK_NAME}"
+          SIZE_MB=$(awk "BEGIN {printf \"%.1f\", $(stat -c%s landing/downloads/${APK_NAME}) / 1048576}")
+          SHA256=$(sha256sum "landing/downloads/${APK_NAME}" | awk '{print toupper($1)}')
+          echo "apk_name=$APK_NAME" >> "$GITHUB_OUTPUT"
+          echo "size_mb=$SIZE_MB" >> "$GITHUB_OUTPUT"
+          echo "sha256=$SHA256" >> "$GITHUB_OUTPUT"
+          ls -lh "landing/downloads/${APK_NAME}"
+
+      - name: Publish GitHub Release with APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v${{ steps.pkg.outputs.version }}"
+          APK_PATH="landing/downloads/${{ steps.pkg.outputs.apk_name }}"
+          gh release delete "$TAG" --cleanup-tag --yes 2>/dev/null || true
+          gh release create "$TAG" "$APK_PATH" \
+            --target "$GITHUB_SHA" \
+            --title "ZdotsFit $TAG" \
+            --notes "Cloud-built Android release APK ($TAG, arm64-v8a, ${{ steps.pkg.outputs.size_mb }} MB). SHA-256: \`${{ steps.pkg.outputs.sha256 }}\`. Direct download: https://fit.zdots.net/downloads/${{ steps.pkg.outputs.apk_name }}"
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload landing page + cloud APK artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "./landing"
+
+      - name: Deploy to GitHub Pages (fit.zdots.net)
+        id: deployment
+        uses: actions/deploy-pages@v4

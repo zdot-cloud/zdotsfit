@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo } from 'react';
 import {
   Platform,
   Pressable,
@@ -20,7 +20,7 @@ interface GlassCardProps {
   onPress?: () => void;
 }
 
-export function GlassCard({
+export const GlassCard = memo(function GlassCard({
   children,
   style,
   contentStyle,
@@ -39,6 +39,7 @@ export function GlassCard({
           backgroundColor: bgColor,
           borderColor: elevated ? theme.borderStrong : theme.border,
         },
+        frosted && styles.clip,
         style,
       ]}
     >
@@ -66,19 +67,21 @@ export function GlassCard({
   }
 
   return cardInner;
-}
+});
 
 const styles = StyleSheet.create({
   shell: {
     borderRadius: RADIUS.lg,
     borderWidth: 1,
+  },
+  clip: {
     overflow: 'hidden',
   },
   content: {
     padding: 18,
   },
   pressed: {
-    opacity: 0.9,
-    transform: [{ scale: 0.988 }],
+    opacity: 0.88,
+    transform: [{ scale: 0.985 }],
   },
 });

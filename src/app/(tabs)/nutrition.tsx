@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -28,7 +29,7 @@ import { getDateKey } from '@/utils/fitnessMath';
 const MEALS: MealType[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 
 export default function NutritionScreen() {
-  const { theme } = useTheme();
+  const { theme, isDark } = useTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const language = useSettingsStore((s) => s.language);
@@ -130,20 +131,21 @@ export default function NutritionScreen() {
 
   return (
     <AmbientBackdrop orbKey="eat">
+      <ScreenHeader eyebrow={t('eat.eyebrow')} title={t('eat.title')} />
       <SlideScene>
         <ScrollView
           style={styles.flex}
           nestedScrollEnabled
-          overScrollMode="always"
+          overScrollMode="never"
+          bounces={false}
           keyboardShouldPersistTaps="handled"
           scrollEventThrottle={16}
           contentContainerStyle={[
             styles.scroll,
-            { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 124 },
+            { paddingTop: 14, paddingBottom: insets.bottom + 124 },
           ]}
           showsVerticalScrollIndicator={false}
         >
-        <ScreenHeader eyebrow={t('eat.eyebrow')} title={t('eat.title')} />
 
         {/* Daily Calorie & Macro Summary Card */}
         <GlassCard elevated style={styles.sectionGap}>
@@ -335,7 +337,7 @@ export default function NutritionScreen() {
                     {language === 'bn' ? entry.nameBn : entry.nameEn}
                   </Text>
                   <Text style={[styles.logMeta, { color: theme.textMuted }]}>
-                    P {entry.proteinG}g · C {entry.carbsG}g · F {entry.fatG}g
+                    P {Number(entry.proteinG.toFixed(1))}g · C {Number(entry.carbsG.toFixed(1))}g · F {Number(entry.fatG.toFixed(1))}g
                   </Text>
                 </View>
                 <Text style={[styles.logCal, { color: theme.textPrimary }]}>
@@ -356,7 +358,10 @@ export default function NutritionScreen() {
           transparent
           onRequestClose={() => setFoodModalOpen(false)}
         >
-          <View style={styles.modalBackdrop}>
+          <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            style={styles.modalBackdrop}
+          >
             <View
               style={[
                 styles.modalSheet,
@@ -532,12 +537,19 @@ export default function NutritionScreen() {
                     onPress={handleSaveCustomFood}
                     style={[styles.saveCustomBtn, { backgroundColor: theme.amber }]}
                   >
-                    <Text style={styles.saveCustomText}>{t('common.save')}</Text>
+                    <Text
+                      style={[
+                        styles.saveCustomText,
+                        { color: isDark ? '#09090B' : '#FFFFFF' },
+                      ]}
+                    >
+                      {t('common.save')}
+                    </Text>
                   </Pressable>
                 </View>
               )}
             </View>
-          </View>
+          </KeyboardAvoidingView>
         </Modal>
         </ScrollView>
       </SlideScene>

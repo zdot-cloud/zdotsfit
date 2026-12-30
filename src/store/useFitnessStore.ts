@@ -417,12 +417,14 @@ export const useFitnessStore = create<FitnessState>()(
         const today = getDateKey();
         const current = ensureDaily(get().dailySummaries, today);
         const safeSteps = Math.max(current.steps, Math.round(steps));
+        const deltaSteps = safeSteps - current.steps;
+        if (deltaSteps <= 0) return;
         const weight = get().profile?.currentWeightKg ?? 70;
-        const stepCals = estimateStepCalories(safeSteps, weight);
+        const extraCals = estimateStepCalories(deltaSteps, weight);
         const next: DailySummary = {
           ...current,
           steps: safeSteps,
-          caloriesBurned: Math.max(current.caloriesBurned, stepCals),
+          caloriesBurned: current.caloriesBurned + extraCals,
           activeMinutes: Math.max(current.activeMinutes, Math.round(safeSteps / 110)),
           updatedAt: new Date().toISOString(),
         };
